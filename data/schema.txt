@@ -1,0 +1,212 @@
+CREATE TABLE agencies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'agency',
+      owner_name TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      whatsapp TEXT NOT NULL DEFAULT '',
+      city TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      tagline TEXT NOT NULL DEFAULT '',
+      about TEXT NOT NULL DEFAULT '',
+      specialities TEXT NOT NULL DEFAULT '',
+      license_no TEXT NOT NULL DEFAULT '',
+      website TEXT NOT NULL DEFAULT '',
+      years_experience INTEGER NOT NULL DEFAULT 0,
+      cover_url TEXT NOT NULL DEFAULT '',
+      ai_name TEXT NOT NULL DEFAULT 'PropElite Assistant',
+      ai_greeting TEXT NOT NULL DEFAULT 'Hi! I can help you find a property, answer questions and book a viewing. What are you looking for?',
+      ai_tone TEXT NOT NULL DEFAULT 'friendly',
+      ai_enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    , plan TEXT NOT NULL DEFAULT 'starter', plan_started_at TEXT NOT NULL DEFAULT '', plan_renews_at TEXT NOT NULL DEFAULT '', suspended INTEGER NOT NULL DEFAULT 0, email_verified INTEGER NOT NULL DEFAULT 0, email_verified_at TEXT NOT NULL DEFAULT '')
+
+CREATE TABLE agents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      role TEXT NOT NULL DEFAULT 'Agent',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    , password_hash TEXT NOT NULL DEFAULT '')
+
+CREATE TABLE auth_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, account_type TEXT NOT NULL, account_id INTEGER NOT NULL, purpose TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, used_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)
+
+CREATE TABLE automation_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      lead_id INTEGER REFERENCES leads(id) ON DELETE CASCADE,
+      visit_id INTEGER REFERENCES visits(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+
+CREATE TABLE automation_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      lead_id INTEGER REFERENCES leads(id) ON DELETE CASCADE,
+      visit_id INTEGER REFERENCES visits(id) ON DELETE CASCADE,
+      agent_id INTEGER REFERENCES agents(id) ON DELETE SET NULL,
+      type TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'Email',
+      recipient TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Queued',
+      scheduled_for TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      sent_at TEXT
+    )
+
+CREATE TABLE call_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+    lead_id INTEGER REFERENCES leads(id) ON DELETE SET NULL,
+    caller_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'Missed',
+    note TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'Manual',
+    called_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+
+CREATE TABLE followups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'Email',
+      due_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+
+CREATE TABLE leads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      session_id TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'Website enquiry',
+      interest TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'New',
+      context TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    , consent INTEGER NOT NULL DEFAULT 0, budget INTEGER NOT NULL DEFAULT 0, budget_currency TEXT NOT NULL DEFAULT '', preferences TEXT NOT NULL DEFAULT '{}', agent_id INTEGER REFERENCES agents(id) ON DELETE SET NULL, summary TEXT NOT NULL DEFAULT '')
+
+CREATE TABLE messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    , meta TEXT NOT NULL DEFAULT '{}')
+
+CREATE TABLE platform_admins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+
+CREATE TABLE platform_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+
+CREATE TABLE properties (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      type TEXT NOT NULL DEFAULT 'Apartment',
+      purpose TEXT NOT NULL DEFAULT 'Sale',
+      price INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'USD',
+      city TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      bedrooms INTEGER NOT NULL DEFAULT 0,
+      bathrooms INTEGER NOT NULL DEFAULT 0,
+      area INTEGER NOT NULL DEFAULT 0,
+      area_unit TEXT NOT NULL DEFAULT 'sq ft',
+      features TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Available',
+      featured INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    , images TEXT NOT NULL DEFAULT '[]', latitude REAL, longitude REAL, nearby TEXT NOT NULL DEFAULT '', view_count INTEGER NOT NULL DEFAULT 0, market_value INTEGER, valuation_verified INTEGER NOT NULL DEFAULT 0, valuation_source TEXT NOT NULL DEFAULT '', tour_url TEXT NOT NULL DEFAULT '', tour_images TEXT NOT NULL DEFAULT '[]')
+
+CREATE TABLE property_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Other',
+      notes TEXT NOT NULL DEFAULT '',
+      file_url TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Pending review',
+      verification_note TEXT NOT NULL DEFAULT '',
+      verified_by TEXT NOT NULL DEFAULT '',
+      verified_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+
+CREATE TABLE property_price_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+    property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    price INTEGER NOT NULL,
+    recorded_at TEXT NOT NULL DEFAULT ''
+  )
+
+CREATE TABLE services (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'Service',
+      pricing_type TEXT NOT NULL DEFAULT 'Starting from',
+      price_from REAL NOT NULL DEFAULT 0,
+      price_to REAL,
+      currency TEXT NOT NULL DEFAULT 'USD',
+      features TEXT NOT NULL DEFAULT '',
+      file_url TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+
+CREATE TABLE visit_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      visit_id INTEGER NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
+      channel TEXT NOT NULL DEFAULT 'Email',
+      recipient TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Queued',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+
+CREATE TABLE visits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+      lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      scheduled_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
