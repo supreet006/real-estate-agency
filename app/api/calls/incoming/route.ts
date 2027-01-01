@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
   }
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
   if (!agency) return NextResponse.json({ error: "Agency not found." }, { status: 404 });
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 400) : "";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
   const digits = phone.replace(/\D/g, "");
   // Find the caller in existing leads first, so repeat callers are not duplicated.
-  const leads = db
+  const leads = await db
     .prepare("SELECT * FROM leads WHERE agency_id = ? AND source != 'Assistant test' AND phone != '' ORDER BY id DESC")
     .all(agency.id) as Lead[];
   const match = leads.find((lead) => {
@@ -49,9 +49,9 @@ export async function POST(request: Request) {
   let leadId: number;
   if (match) {
     leadId = match.id;
-    if (!match.name && name) db.prepare("UPDATE leads SET name = ? WHERE id = ?").run(name, leadId);
+    if (!match.name && name) await db.prepare("UPDATE leads SET name = ? WHERE id = ?").run(name, leadId);
   } else {
-    const info = db
+    const info = await db
       .prepare(
         "INSERT INTO leads (agency_id, session_id, name, phone, source, interest, message, status, consent, created_at) VALUES (?, ?, ?, ?, 'Missed call', ?, ?, 'New', 1, datetime('now'))"
       )
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     leadId = Number(info.lastInsertRowid);
   }
 
-  db.prepare(
+  await db.prepare(
     "INSERT INTO call_logs (agency_id, lead_id, caller_name, phone, status, note, source, called_at) VALUES (?, ?, ?, ?, 'Missed', ?, 'Phone system', ?)"
   ).run(agency.id, leadId, name, phone, note, calledAt);
 

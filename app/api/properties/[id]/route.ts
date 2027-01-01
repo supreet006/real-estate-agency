@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const propertyId = Number(id);
   const db = getDb();
-  const existing = db.prepare("SELECT * FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id) as Property | undefined;
+  const existing = await db.prepare("SELECT * FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id) as Property | undefined;
   if (!existing) return NextResponse.json({ error: "Property not found." }, { status: 404 });
 
   const parsedRequest = await readPropertyRequest(request);
@@ -29,8 +29,8 @@ export async function PATCH(request: Request, { params }: Ctx) {
   // Quick status change: only the status field is sent.
   if (newPhotos.length === 0 && Object.keys(body).length === 1 && typeof body.status === "string") {
     if (!STATUSES.includes(body.status)) return NextResponse.json({ error: "Choose a valid status." }, { status: 400 });
-    db.prepare("UPDATE properties SET status = ? WHERE id = ? AND agency_id = ?").run(body.status, propertyId, agency.id);
-    return NextResponse.json({ ok: true, property: db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) });
+    await db.prepare("UPDATE properties SET status = ? WHERE id = ? AND agency_id = ?").run(body.status, propertyId, agency.id);
+    return NextResponse.json({ ok: true, property: await db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) });
   }
 
   const parsed = parsePropertyBody(body, agency.city, existing.currency);
@@ -39,7 +39,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
   const v = parsed.value;
-  db.prepare(
+  await db.prepare(
     `UPDATE properties SET title = ?, description = ?, type = ?, purpose = ?, price = ?, currency = ?, city = ?, location = ?,
       bedrooms = ?, bathrooms = ?, area = ?, area_unit = ?, features = ?, image_url = ?, images = ?, latitude = ?, longitude = ?, nearby = ?, status = ?, featured = ?,
       market_value = ?, valuation_verified = ?, valuation_source = ?, tour_url = ?, tour_images = ?
@@ -56,7 +56,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (!v.tour_images.includes(old)) removeStoredFileByUrl(old);
   }
   if (v.price !== existing.price) recordPriceSnapshot(db, agency.id, propertyId, v.price);
-  return NextResponse.json({ ok: true, property: db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) });
+  return NextResponse.json({ ok: true, property: await db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) });
 }
 
 export async function DELETE(_request: Request, { params }: Ctx) {
@@ -65,8 +65,8 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const db = getDb();
   const propertyId = Number(id);
-  const existing = db.prepare("SELECT * FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id) as Property | undefined;
-  const info = db.prepare("DELETE FROM properties WHERE id = ? AND agency_id = ?").run(propertyId, agency.id);
+  const existing = await db.prepare("SELECT * FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id) as Property | undefined;
+  const info = await db.prepare("DELETE FROM properties WHERE id = ? AND agency_id = ?").run(propertyId, agency.id);
   if (!info.changes) return NextResponse.json({ error: "Property not found." }, { status: 404 });
   if (existing) {
     propertyPhotoList(existing).forEach(removeStoredFileByUrl);

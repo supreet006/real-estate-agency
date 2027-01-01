@@ -13,7 +13,7 @@ export default async function AdminPage() {
 
   const db = getDb();
   const settings = getPlatformSettings(db);
-  const agencies = db
+  const agencies = await db
     .prepare(
       `SELECT a.id, a.name, a.slug, a.type, a.city, a.country, a.plan, a.suspended, a.plan_started_at, a.plan_renews_at, a.created_at,
         (SELECT COUNT(*) FROM properties p WHERE p.agency_id = a.id) AS property_count,

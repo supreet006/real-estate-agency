@@ -22,7 +22,7 @@ export async function PATCH(request: Request) {
   const db = getDb();
   const startedAt = nowStamp();
   const renewsAt = monthFromNowStamp();
-  db.prepare("UPDATE agencies SET plan = ?, plan_started_at = ?, plan_renews_at = ? WHERE id = ?").run(
+  await db.prepare("UPDATE agencies SET plan = ?, plan_started_at = ?, plan_renews_at = ? WHERE id = ?").run(
     plan,
     startedAt,
     renewsAt,

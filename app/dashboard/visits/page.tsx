@@ -13,7 +13,7 @@ export default async function DashboardVisitsPage() {
   if (!planAllows(agency.plan, "appointments")) redirect("/dashboard/plan?need=appointments");
   const db = getDb();
 
-  const visits = db
+  const visits = await db
     .prepare(
       `SELECT v.*, l.name AS lead_name, l.email AS lead_email, l.phone AS lead_phone,
               l.agent_id AS agent_id, a.name AS agent_name,
@@ -27,7 +27,7 @@ export default async function DashboardVisitsPage() {
     )
     .all(agency.id) as VisitWithRelations[];
 
-  const notifications = db
+  const notifications = await db
     .prepare("SELECT * FROM visit_notifications WHERE agency_id = ? ORDER BY id ASC")
     .all(agency.id) as VisitNotification[];
   const byVisit = new Map<number, VisitNotification[]>();
@@ -38,10 +38,10 @@ export default async function DashboardVisitsPage() {
   }
   for (const visit of visits) visit.notifications = byVisit.get(visit.id) ?? [];
 
-  const leads = db
+  const leads = await db
     .prepare("SELECT id, name, email, phone, agent_id FROM leads WHERE agency_id = ? ORDER BY id DESC")
     .all(agency.id) as Array<Pick<Lead, "id" | "name" | "email" | "phone" | "agent_id">>;
-  const properties = db
+  const properties = await db
     .prepare("SELECT id, title, status, city, location FROM properties WHERE agency_id = ? ORDER BY featured DESC, id DESC")
     .all(agency.id) as Array<Pick<Property, "id" | "title" | "status" | "city" | "location">>;
 

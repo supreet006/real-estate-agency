@@ -62,7 +62,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (conflict) return NextResponse.json({ error: visitConflictMessage(conflict) }, { status: 409 });
   }
 
-  db.prepare("UPDATE visits SET status = ?, scheduled_at = ? WHERE id = ? AND agency_id = ?").run(
+  await db.prepare("UPDATE visits SET status = ?, scheduled_at = ? WHERE id = ? AND agency_id = ?").run(
     nextStatus,
     nextTime,
     visitId,

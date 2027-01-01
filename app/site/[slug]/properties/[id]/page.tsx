@@ -11,13 +11,13 @@ interface PageProps {
   params: Promise<{ slug: string; id: string }>;
 }
 
-function load(slug: string, id: string): { agency: Agency; property: Property } | null {
+async function load(slug: string, id: string): Promise<{ agency: Agency; property: Property } | null> {
   const propertyId = Number(id);
   if (!Number.isInteger(propertyId) || propertyId <= 0) return null;
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
   if (!agency) return null;
-  const property = db
+  const property = await db
     .prepare("SELECT * FROM properties WHERE id = ? AND agency_id = ?")
     .get(propertyId, agency.id) as Property | undefined;
   if (!property) return null;
@@ -26,7 +26,7 @@ function load(slug: string, id: string): { agency: Agency; property: Property } 
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, id } = await params;
-  const data = load(slug, id);
+  const data = await load(slug, id);
   if (!data) return { title: "Property not found" };
   const { agency, property } = data;
   return {
@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PropertyDetailPage({ params }: PageProps) {
   const { slug, id } = await params;
-  const data = load(slug, id);
+  const data = await load(slug, id);
   if (!data) notFound();
   const { agency, property } = data;
 

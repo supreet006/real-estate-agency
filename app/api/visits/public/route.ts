@@ -39,10 +39,10 @@ export async function POST(request: Request) {
   if (!consent) return NextResponse.json({ error: "Please agree to be contacted about this visit." }, { status: 400 });
 
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
   if (!agency) return NextResponse.json({ error: "Agency not found." }, { status: 404 });
 
-  const property = db
+  const property = await db
     .prepare("SELECT id, title, status FROM properties WHERE id = ? AND agency_id = ?")
     .get(propertyId, agency.id) as Pick<Property, "id" | "title" | "status"> | undefined;
   if (!property) return NextResponse.json({ error: "Property not found." }, { status: 404 });
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   if (conflict) return NextResponse.json({ error: visitConflictMessage(conflict) }, { status: 409 });
 
   const message = `Viewing request for ${property.title}${notes ? ` — ${notes}` : ""}`;
-  const leadInfo = db
+  const leadInfo = await db
     .prepare(
       "INSERT INTO leads (agency_id, source, name, email, phone, interest, message, status, consent) VALUES (?, 'Visit request', ?, ?, ?, ?, ?, 'New', 1)"
     )
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const leadId = Number(leadInfo.lastInsertRowid);
   runLeadAutomation(db, agency, leadId);
 
-  const visitInfo = db
+  const visitInfo = await db
     .prepare("INSERT INTO visits (agency_id, lead_id, property_id, scheduled_at, status, notes) VALUES (?, ?, ?, ?, 'Pending', ?)")
     .run(agency.id, leadId, propertyId, scheduledAt, notes);
   runVisitAutomation(db, agency, Number(visitInfo.lastInsertRowid), "Booked");

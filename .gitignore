@@ -9,3 +9,5 @@ data/uploads
 .shots
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel

@@ -11,14 +11,14 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-function getAgencyBySlug(slug: string) {
+async function getAgencyBySlug(slug: string) {
   const db = getDb();
-  return db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  return await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const agency = getAgencyBySlug(slug);
+  const agency = await getAgencyBySlug(slug);
   if (!agency) return { title: "Agency not found" };
   return {
     title: `Area guide & price trends — ${agency.name}`,
@@ -29,9 +29,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AreaGuidePage({ params }: PageProps) {
   const { slug } = await params;
   const db = getDb();
-  const agency = getAgencyBySlug(slug);
+  const agency = await getAgencyBySlug(slug);
   if (!agency) notFound();
-  const { areas, overview } = loadAreaGuides(db, agency.id);
+  const { areas, overview } = await loadAreaGuides(db, agency.id);
 
   return (
     <AreaGuideView

@@ -1,4 +1,4 @@
-import type Database from "better-sqlite3";
+import type { Db } from "./db";
 import { getEmailConfig, sendMail } from "@/lib/mail";
 import { sendWhatsApp, whatsAppApiReady } from "@/lib/whatsapp";
 import type { AutomationMessage, VisitNotification } from "@/lib/types";
@@ -80,14 +80,14 @@ async function deliverOne(input: {
   return { status: "failed", error: result.error || "WhatsApp did not accept the message." };
 }
 
-function logActivity(
-  db: Database.Database,
+async function logActivity(
+  db: Db,
   agencyId: number,
   type: string,
   detail: string,
   refs: { leadId?: number | null; visitId?: number | null } = {}
 ): void {
-  db.prepare("INSERT INTO automation_log (agency_id, lead_id, visit_id, type, detail) VALUES (?, ?, ?, ?, ?)").run(
+  await db.prepare("INSERT INTO automation_log (agency_id, lead_id, visit_id, type, detail) VALUES (?, ?, ?, ?, ?)").run(
     agencyId,
     refs.leadId ?? null,
     refs.visitId ?? null,
@@ -101,7 +101,7 @@ function logActivity(
  * provider. Without a provider the messages stay in the dashboard queue.
  * Safe to call often: messages already sent or cancelled are skipped.
  */
-export async function deliverQueuedAutomation(db: Database.Database, agencyId: number): Promise<DeliveryRun> {
+export async function deliverQueuedAutomation(db: Db, agencyId: number): Promise<DeliveryRun> {
   const run: DeliveryRun = { sent: 0, failed: 0, waiting: 0 };
   if (state.__dariDeliveryRunning) return run;
   state.__dariDeliveryRunning = true;
@@ -110,7 +110,7 @@ export async function deliverQueuedAutomation(db: Database.Database, agencyId: n
     if (!delivery.email && !delivery.whatsapp) return run;
     const canSend = (channel: Channel) => (channel === "Email" ? delivery.email : delivery.whatsapp);
 
-    const messages = db
+    const messages = await db
       .prepare(
         "SELECT * FROM automation_messages WHERE agency_id = ? AND status = 'Queued' AND attempts < ? ORDER BY id ASC LIMIT 25"
       )
@@ -123,7 +123,7 @@ export async function deliverQueuedAutomation(db: Database.Database, agencyId: n
       }
       const result = await deliverOne(message);
       if (result.status === "sent") {
-        db.prepare(
+        await db.prepare(
           "UPDATE automation_messages SET status = 'Sent', sent_at = CURRENT_TIMESTAMP, attempts = attempts + 1, last_error = '' WHERE id = ? AND agency_id = ?"
         ).run(message.id, agencyId);
         logActivity(db, agencyId, "Message sent", `${message.type} sent by ${message.channel} to ${message.recipient}.`, {
@@ -135,7 +135,7 @@ export async function deliverQueuedAutomation(db: Database.Database, agencyId: n
         run.waiting += 1;
       } else {
         const attempts = message.attempts + 1;
-        db.prepare("UPDATE automation_messages SET attempts = ?, last_error = ? WHERE id = ? AND agency_id = ?").run(
+        await db.prepare("UPDATE automation_messages SET attempts = ?, last_error = ? WHERE id = ? AND agency_id = ?").run(
           attempts,
           (result.error || "Delivery failed.").slice(0, 300),
           message.id,
@@ -154,7 +154,7 @@ export async function deliverQueuedAutomation(db: Database.Database, agencyId: n
       }
     }
 
-    const notifications = db
+    const notifications = await db
       .prepare(
         "SELECT * FROM visit_notifications WHERE agency_id = ? AND status = 'Queued' AND attempts < ? ORDER BY id ASC LIMIT 25"
       )
@@ -167,7 +167,7 @@ export async function deliverQueuedAutomation(db: Database.Database, agencyId: n
       }
       const result = await deliverOne(notification);
       if (result.status === "sent") {
-        db.prepare(
+        await db.prepare(
           "UPDATE visit_notifications SET status = 'Sent', attempts = attempts + 1, last_error = '' WHERE id = ? AND agency_id = ?"
         ).run(notification.id, agencyId);
         logActivity(db, agencyId, "Visit notification sent", `${notification.subject} sent by ${notification.channel} to ${notification.recipient}.`, {
@@ -178,7 +178,7 @@ export async function deliverQueuedAutomation(db: Database.Database, agencyId: n
         run.waiting += 1;
       } else {
         const attempts = notification.attempts + 1;
-        db.prepare("UPDATE visit_notifications SET attempts = ?, last_error = ? WHERE id = ? AND agency_id = ?").run(
+        await db.prepare("UPDATE visit_notifications SET attempts = ?, last_error = ? WHERE id = ? AND agency_id = ?").run(
           attempts,
           (result.error || "Delivery failed.").slice(0, 300),
           notification.id,

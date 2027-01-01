@@ -1,4 +1,4 @@
-import type Database from "better-sqlite3";
+import type { Db } from "./db";
 import { formatMoney, splitList } from "./format";
 import type { Property } from "./types";
 
@@ -74,9 +74,9 @@ function monthlyGrowth(propertyId: number): number {
  * Adds six months of demo asking-price history for listings that have none.
  * New price changes are recorded by the property API after this.
  */
-export function ensurePriceHistory(db: Database.Database): void {
+export async function ensurePriceHistory(db: Db): void {
   try {
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT p.id, p.agency_id, p.price
          FROM properties p
@@ -105,8 +105,8 @@ export function ensurePriceHistory(db: Database.Database): void {
 }
 
 /** Saves the current price for a property in the month it changed. */
-export function recordPriceSnapshot(
-  db: Database.Database,
+export async function recordPriceSnapshot(
+  db: Db,
   agencyId: number,
   propertyId: number,
   price: number
@@ -115,13 +115,13 @@ export function recordPriceSnapshot(
   try {
     const today = new Date();
     const stamp = firstOfMonth(today, 0);
-    const existing = db
+    const existing = await db
       .prepare("SELECT id FROM property_price_history WHERE property_id = ? AND recorded_at = ?")
       .get(propertyId, stamp) as { id: number } | undefined;
     if (existing) {
-      db.prepare("UPDATE property_price_history SET price = ? WHERE id = ?").run(Math.round(price), existing.id);
+      await db.prepare("UPDATE property_price_history SET price = ? WHERE id = ?").run(Math.round(price), existing.id);
     } else {
-      db.prepare(
+      await db.prepare(
         "INSERT INTO property_price_history (agency_id, property_id, price, recorded_at) VALUES (?, ?, ?, ?)"
       ).run(agencyId, propertyId, Math.round(price), stamp);
     }
@@ -131,14 +131,14 @@ export function recordPriceSnapshot(
 }
 
 /** Builds the area guide and price trend for an agency from its live listings and price history. */
-export function loadAreaGuides(
-  db: Database.Database,
+export async function loadAreaGuides(
+  db: Db,
   agencyId: number
 ): { areas: AreaGuide[]; overview: AreaOverview } {
-  const properties = db
+  const properties = await db
     .prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC")
     .all(agencyId) as Property[];
-  const history = db
+  const history = await db
     .prepare("SELECT * FROM property_price_history WHERE agency_id = ? ORDER BY recorded_at ASC, id ASC")
     .all(agencyId) as PriceHistoryRow[];
 

@@ -27,11 +27,11 @@ export async function POST(request: Request) {
   if (!consent) return NextResponse.json({ error: "Please agree to be contacted about your callback." }, { status: 400 });
 
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
   if (!agency) return NextResponse.json({ error: "Agency not found." }, { status: 404 });
 
   const message = `Callback request. ${preferredTime ? `Best time to call: ${preferredTime}.` : "The customer asked for a phone call."}`;
-  const info = db
+  const info = await db
     .prepare(
       "INSERT INTO leads (agency_id, source, name, phone, interest, message, status, consent) VALUES (?, 'Callback request', ?, ?, 'Phone callback', ?, 'New', 1)"
     )

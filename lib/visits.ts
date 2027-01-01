@@ -1,4 +1,4 @@
-import type Database from "better-sqlite3";
+import type { Db } from "./db";
 import { formatDateTime } from "@/lib/format";
 import type { Visit, VisitNotification } from "@/lib/types";
 
@@ -37,10 +37,10 @@ export interface VisitSlotInput {
   excludeVisitId?: number | null;
 }
 
-export function findVisitConflict(db: Database.Database, agencyId: number, input: VisitSlotInput): VisitConflict | null {
+export async function findVisitConflict(db: Db, agencyId: number, input: VisitSlotInput): VisitConflict | null {
   if (!isValidStamp(input.scheduledAt)) return null;
   const ms = new Date(input.scheduledAt).getTime();
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT v.id, v.scheduled_at, v.property_id, l.agent_id AS lead_agent_id,
               p.title AS property_title, a.name AS agent_name
@@ -77,8 +77,8 @@ export function findVisitConflict(db: Database.Database, agencyId: number, input
 }
 
 /** Finds a clash for a lead's visit. Uses the lead's assigned agent when there is one. */
-export function findVisitConflictForLead(
-  db: Database.Database,
+export async function findVisitConflictForLead(
+  db: Db,
   agencyId: number,
   leadId: number | null | undefined,
   propertyId: number,
@@ -87,7 +87,7 @@ export function findVisitConflictForLead(
 ): VisitConflict | null {
   let agentId: number | null = null;
   if (leadId) {
-    const lead = db.prepare("SELECT agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as
+    const lead = await db.prepare("SELECT agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as
       | { agent_id: number | null }
       | undefined;
     agentId = lead?.agent_id ?? null;
@@ -112,8 +112,8 @@ export interface VisitDetailRow extends Visit {
   property_location: string;
 }
 
-export function getVisitDetail(db: Database.Database, agencyId: number, visitId: number): VisitDetailRow | undefined {
-  return db
+export async function getVisitDetail(db: Db, agencyId: number, visitId: number): VisitDetailRow | undefined {
+  return await db
     .prepare(
       `SELECT v.*, l.name AS lead_name, l.email AS lead_email, l.phone AS lead_phone, l.agent_id AS lead_agent_id,
               p.title AS property_title, p.location AS property_location
@@ -160,8 +160,8 @@ export function visitNotificationCopy(input: {
  * Email is used when the lead has an email address, otherwise WhatsApp.
  * The dashboard gives staff a ready-to-send message through their email app or WhatsApp.
  */
-export function queueVisitNotification(
-  db: Database.Database,
+export async function queueVisitNotification(
+  db: Db,
   agencyId: number,
   visitId: number,
   contact: { email?: string | null; phone?: string | null },
@@ -172,10 +172,10 @@ export function queueVisitNotification(
   const channel = email ? "Email" : phone ? "WhatsApp" : null;
   const recipient = email || phone;
   if (!channel || !recipient) return null;
-  const info = db
+  const info = await db
     .prepare(
       "INSERT INTO visit_notifications (agency_id, visit_id, channel, recipient, subject, body, status) VALUES (?, ?, ?, ?, ?, ?, 'Queued')"
     )
     .run(agencyId, visitId, channel, recipient.slice(0, 200), copy.subject.slice(0, 200), copy.body);
-  return db.prepare("SELECT * FROM visit_notifications WHERE id = ?").get(Number(info.lastInsertRowid)) as VisitNotification;
+  return await db.prepare("SELECT * FROM visit_notifications WHERE id = ?").get(Number(info.lastInsertRowid)) as VisitNotification;
 }

@@ -1,7 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
 import { NextResponse } from "next/server";
-import { isSafeStoredName, mimeForStoredFile, uploadDir } from "@/lib/services";
+import { isSafeStoredName, mimeForStoredFile, readStoredFile } from "@/lib/services";
 
 interface Ctx {
   params: Promise<{ name: string }>;
@@ -12,13 +10,8 @@ export async function GET(request: Request, { params }: Ctx) {
   if (!isSafeStoredName(name)) return NextResponse.json({ error: "File not found." }, { status: 404 });
   const mime = mimeForStoredFile(name);
   if (!mime) return NextResponse.json({ error: "File not found." }, { status: 404 });
-  const filePath = path.join(uploadDir(), name);
-  let buffer: Buffer;
-  try {
-    buffer = fs.readFileSync(filePath);
-  } catch {
-    return NextResponse.json({ error: "File not found." }, { status: 404 });
-  }
+  const buffer = await readStoredFile(name);
+  if (!buffer) return NextResponse.json({ error: "File not found." }, { status: 404 });
   const url = new URL(request.url);
   const download = url.searchParams.get("download") === "1";
   const ext = name.split(".").pop()?.toLowerCase() ?? "pdf";

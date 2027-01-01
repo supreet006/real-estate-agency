@@ -26,9 +26,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a valid due date and time." }, { status: 400 });
   }
   const db = getDb();
-  const lead = db.prepare("SELECT id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id);
+  const lead = await db.prepare("SELECT id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id);
   if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
-  const info = db
+  const info = await db
     .prepare("INSERT INTO followups (agency_id, lead_id, title, channel, due_at, status) VALUES (?, ?, ?, ?, ?, 'Pending')")
     .run(agency.id, leadId, title, channel, dueAt);
   return NextResponse.json({ ok: true, id: Number(info.lastInsertRowid) });

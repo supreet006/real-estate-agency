@@ -22,7 +22,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Choose a valid follow-up status." }, { status: 400 });
   }
   const db = getDb();
-  const info = db.prepare("UPDATE followups SET status = ? WHERE id = ? AND agency_id = ?").run(body.status, Number(id), agency.id);
+  const info = await db.prepare("UPDATE followups SET status = ? WHERE id = ? AND agency_id = ?").run(body.status, Number(id), agency.id);
   if (!info.changes) return NextResponse.json({ error: "Follow-up not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

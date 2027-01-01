@@ -17,7 +17,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const callId = Number(id);
   const db = getDb();
-  const existing = db.prepare("SELECT * FROM call_logs WHERE id = ? AND agency_id = ?").get(callId, agency.id) as
+  const existing = await db.prepare("SELECT * FROM call_logs WHERE id = ? AND agency_id = ?").get(callId, agency.id) as
     | CallLog
     | undefined;
   if (!existing) return NextResponse.json({ error: "Call not found." }, { status: 404 });
@@ -46,7 +46,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     } else {
       const leadId = Number(body.lead_id);
       const lead = Number.isInteger(leadId)
-        ? db.prepare("SELECT id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id)
+        ? await db.prepare("SELECT id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id)
         : undefined;
       if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 400 });
       updates.push("lead_id = ?");
@@ -54,7 +54,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     }
   }
   if (!updates.length) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
-  db.prepare(`UPDATE call_logs SET ${updates.join(", ")} WHERE id = ? AND agency_id = ?`).run(...values, callId, agency.id);
+  await db.prepare(`UPDATE call_logs SET ${updates.join(", ")} WHERE id = ? AND agency_id = ?`).run(...values, callId, agency.id);
   return NextResponse.json({ ok: true });
 }
 
@@ -64,7 +64,7 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   if (!planAllows(agency.plan, "crm")) return NextResponse.json({ error: planRequiredError("crm") }, { status: 403 });
   const { id } = await params;
   const db = getDb();
-  const info = db.prepare("DELETE FROM call_logs WHERE id = ? AND agency_id = ?").run(Number(id), agency.id);
+  const info = await db.prepare("DELETE FROM call_logs WHERE id = ? AND agency_id = ?").run(Number(id), agency.id);
   if (!info.changes) return NextResponse.json({ error: "Call not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

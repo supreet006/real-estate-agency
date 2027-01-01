@@ -10,7 +10,7 @@ const state = globalThis as unknown as { __dariAutomationTimer?: ReturnType<type
 async function tick(): Promise<void> {
   try {
     const db = getDb();
-    const agencies = db.prepare("SELECT id FROM agencies").all() as Array<{ id: number }>;
+    const agencies = await db.prepare("SELECT id FROM agencies").all() as Array<{ id: number }>;
     for (const agency of agencies) {
       processDueAutomation(db, agency.id);
       await deliverQueuedAutomation(db, agency.id);

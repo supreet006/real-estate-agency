@@ -11,8 +11,8 @@ export default async function DashboardAssistantPage() {
   if (!agency) redirect("/login");
   if (!planAllows(agency.plan, "assistantStudio")) redirect("/dashboard/plan?need=assistantStudio");
   const db = getDb();
-  const propertyCount = (db.prepare("SELECT COUNT(*) AS c FROM properties WHERE agency_id = ?").get(agency.id) as { c: number }).c;
-  const serviceCount = (db.prepare("SELECT COUNT(*) AS c FROM services WHERE agency_id = ?").get(agency.id) as { c: number }).c;
+  const propertyCount = (await db.prepare("SELECT COUNT(*) AS c FROM properties WHERE agency_id = ?").get(agency.id) as { c: number }).c;
+  const serviceCount = (await db.prepare("SELECT COUNT(*) AS c FROM services WHERE agency_id = ?").get(agency.id) as { c: number }).c;
 
   return (
     <AssistantStudio

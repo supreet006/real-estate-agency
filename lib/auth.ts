@@ -138,10 +138,10 @@ export async function getCurrentSession(): Promise<Session | null> {
   const token = verifySessionToken(store.get(SESSION_COOKIE)?.value);
   if (!token) return null;
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE id = ?").get(token.agencyId) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE id = ?").get(token.agencyId) as Agency | undefined;
   if (!agency || agency.suspended) return null;
   if (token.agentId) {
-    const agent = db
+    const agent = await db
       .prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ? AND active = 1")
       .get(token.agentId, agency.id) as Agent | undefined;
     if (!agent) return null;
@@ -178,6 +178,6 @@ export async function getCurrentAdmin(): Promise<AdminSession | null> {
   const token = verifyAdminToken(store.get(ADMIN_COOKIE)?.value);
   if (!token) return null;
   const db = getDb();
-  const admin = db.prepare("SELECT id, name, email FROM platform_admins WHERE id = ?").get(token.adminId) as AdminSession | undefined;
+  const admin = await db.prepare("SELECT id, name, email FROM platform_admins WHERE id = ?").get(token.adminId) as AdminSession | undefined;
   return admin ?? null;
 }

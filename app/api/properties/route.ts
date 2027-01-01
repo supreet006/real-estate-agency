@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   }
   const v = parsed.value;
   const db = getDb();
-  const info = db
+  const info = await db
     .prepare(
       `INSERT INTO properties (agency_id, title, description, type, purpose, price, currency, city, location, bedrooms, bathrooms, area, area_unit, features, image_url, images, latitude, longitude, nearby, status, featured, market_value, valuation_verified, valuation_source, tour_url, tour_images)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       v.area, v.area_unit, v.features, v.image_url, JSON.stringify(v.images), v.latitude, v.longitude, v.nearby, v.status, v.featured,
       v.market_value, v.valuation_verified, v.valuation_source, v.tour_url, JSON.stringify(v.tour_images)
     );
-  const property = db.prepare("SELECT * FROM properties WHERE id = ?").get(Number(info.lastInsertRowid));
+  const property = await db.prepare("SELECT * FROM properties WHERE id = ?").get(Number(info.lastInsertRowid));
   recordPriceSnapshot(db, agency.id, Number(info.lastInsertRowid), v.price);
   return NextResponse.json({ ok: true, property });
 }

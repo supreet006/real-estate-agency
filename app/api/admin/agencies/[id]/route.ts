@@ -21,7 +21,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   }
 
   const db = getDb();
-  const agency = db
+  const agency = await db
     .prepare("SELECT id, plan, suspended, plan_renews_at FROM agencies WHERE id = ?")
     .get(agencyId) as { id: number; plan: string; suspended: number; plan_renews_at: string } | undefined;
   if (!agency) return NextResponse.json({ error: "Agency not found." }, { status: 404 });
@@ -30,7 +30,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (!isValidPlan(body.plan)) {
       return NextResponse.json({ error: "Choose a valid plan: Starter, Professional or Business." }, { status: 400 });
     }
-    db.prepare("UPDATE agencies SET plan = ?, plan_started_at = ?, plan_renews_at = ? WHERE id = ?").run(
+    await db.prepare("UPDATE agencies SET plan = ?, plan_started_at = ?, plan_renews_at = ? WHERE id = ?").run(
       body.plan,
       nowStamp(),
       monthFromNowStamp(),
@@ -40,10 +40,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   if ("suspended" in body) {
     const suspended = body.suspended === true || body.suspended === 1 || body.suspended === "1" ? 1 : 0;
-    db.prepare("UPDATE agencies SET suspended = ? WHERE id = ?").run(suspended, agencyId);
+    await db.prepare("UPDATE agencies SET suspended = ? WHERE id = ?").run(suspended, agencyId);
   }
 
-  const updated = db
+  const updated = await db
     .prepare("SELECT id, plan, suspended, plan_renews_at FROM agencies WHERE id = ?")
     .get(agencyId) as { id: number; plan: string; suspended: number; plan_renews_at: string };
 

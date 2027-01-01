@@ -1,4 +1,4 @@
-import type Database from "better-sqlite3";
+import type { Db } from "./db";
 
 export interface PlatformSettings {
   platform_name: string;
@@ -17,10 +17,10 @@ const DEFAULTS: PlatformSettings = {
 };
 
 /** Reads the platform-wide settings managed by the Super Admin. */
-export function getPlatformSettings(db: Database.Database): PlatformSettings {
+export async function getPlatformSettings(db: Db): PlatformSettings {
   let values = new Map<string, string>();
   try {
-    const rows = db.prepare("SELECT key, value FROM platform_settings").all() as Array<{ key: string; value: string }>;
+    const rows = await db.prepare("SELECT key, value FROM platform_settings").all() as Array<{ key: string; value: string }>;
     values = new Map(rows.map((row) => [row.key, row.value]));
   } catch {
     values = new Map();

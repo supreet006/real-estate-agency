@@ -1,4 +1,4 @@
-import type Database from "better-sqlite3";
+import type { Db } from "./db";
 import { formatDateTime, formatMoney, toLocalInput } from "@/lib/format";
 import type {
   Agency,
@@ -44,14 +44,14 @@ function trimText(text: string, max: number): string {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
-function logAutomation(
-  db: Database.Database,
+async function logAutomation(
+  db: Db,
   agencyId: number,
   type: string,
   detail: string,
   refs: { leadId?: number | null; visitId?: number | null } = {}
 ): void {
-  db.prepare("INSERT INTO automation_log (agency_id, lead_id, visit_id, type, detail) VALUES (?, ?, ?, ?, ?)").run(
+  await db.prepare("INSERT INTO automation_log (agency_id, lead_id, visit_id, type, detail) VALUES (?, ?, ?, ?, ?)").run(
     agencyId,
     refs.leadId ?? null,
     refs.visitId ?? null,
@@ -74,7 +74,7 @@ function contactTarget(email: string | null | undefined, phone: string | null | 
 }
 
 /** Builds a short, plain-language summary of what the customer asked for. */
-export function buildRequirementsSummary(db: Database.Database, agencyId: number, lead: Lead): string {
+export async function buildRequirementsSummary(db: Db, agencyId: number, lead: Lead): string {
   const prefs = parsePreferences(lead.preferences);
   const parts: string[] = [];
   const action = prefs.purpose === "Rent" ? "Looking to rent" : prefs.purpose === "Sale" ? "Looking to buy" : "Looking for";
@@ -96,7 +96,7 @@ export function buildRequirementsSummary(db: Database.Database, agencyId: number
     parts.push(`Interested in ${trimText(lead.interest, 90)}.`);
   }
   const nowStamp = toLocalInput(new Date());
-  const visit = db
+  const visit = await db
     .prepare(
       `SELECT v.scheduled_at, p.title
        FROM visits v JOIN properties p ON p.id = v.property_id
@@ -115,18 +115,18 @@ export function buildRequirementsSummary(db: Database.Database, agencyId: number
 }
 
 /** Rebuilds and saves the requirement summary for a lead. */
-export function refreshLeadSummary(
-  db: Database.Database,
+export async function refreshLeadSummary(
+  db: Db,
   agencyId: number,
   leadId: number,
   opts: { log?: boolean } = {}
 ): string {
-  const lead = db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as Lead | undefined;
+  const lead = await db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as Lead | undefined;
   if (!lead) return "";
   const previous = (lead.summary || "").trim();
   const summary = buildRequirementsSummary(db, agencyId, lead);
   if (summary !== previous) {
-    db.prepare("UPDATE leads SET summary = ? WHERE id = ?").run(summary, leadId);
+    await db.prepare("UPDATE leads SET summary = ? WHERE id = ?").run(summary, leadId);
     if ((opts.log ?? true) && summary) {
       logAutomation(db, agencyId, "Requirements summary", summary, { leadId });
     }
@@ -135,9 +135,9 @@ export function refreshLeadSummary(
 }
 
 /** Fills in summaries for older leads that do not have one yet. */
-export function ensureLeadSummaries(db: Database.Database): void {
+export async function ensureLeadSummaries(db: Db): void {
   try {
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT * FROM leads
          WHERE (summary IS NULL OR summary = '')
@@ -152,8 +152,8 @@ export function ensureLeadSummaries(db: Database.Database): void {
 }
 
 /** Picks the active agent with the fewest open leads. Agents with contact details come first. */
-export function chooseAgent(db: Database.Database, agencyId: number): Agent | null {
-  const agents = db.prepare("SELECT * FROM agents WHERE agency_id = ? AND active = 1 ORDER BY id ASC").all(agencyId) as Agent[];
+export async function chooseAgent(db: Db, agencyId: number): Agent | null {
+  const agents = await db.prepare("SELECT * FROM agents WHERE agency_id = ? AND active = 1 ORDER BY id ASC").all(agencyId) as Agent[];
   if (!agents.length) return null;
   const withContact = agents.filter((agent) => agent.email.trim() || agent.phone.trim());
   const pool = withContact.length ? withContact : agents;
@@ -173,36 +173,36 @@ export function chooseAgent(db: Database.Database, agencyId: number): Agent | nu
 }
 
 /** Assigns an agent to a lead when it has none. Returns the assigned agent. */
-export function ensureLeadAgent(db: Database.Database, agencyId: number, leadId: number): Agent | null {
-  const lead = db.prepare("SELECT id, agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as
+export async function ensureLeadAgent(db: Db, agencyId: number, leadId: number): Agent | null {
+  const lead = await db.prepare("SELECT id, agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as
     | { id: number; agent_id: number | null }
     | undefined;
   if (!lead) return null;
   if (lead.agent_id) {
     return (
-      (db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(lead.agent_id, agencyId) as Agent | undefined) ??
+      (await db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(lead.agent_id, agencyId) as Agent | undefined) ??
       null
     );
   }
   const agent = chooseAgent(db, agencyId);
   if (!agent) return null;
-  db.prepare("UPDATE leads SET agent_id = ? WHERE id = ? AND agency_id = ?").run(agent.id, leadId, agencyId);
+  await db.prepare("UPDATE leads SET agent_id = ? WHERE id = ? AND agency_id = ?").run(agent.id, leadId, agencyId);
   logAutomation(db, agencyId, "Lead assigned", `Assigned to ${agent.name} automatically.`, { leadId });
   return agent;
 }
 
-function resolveAgent(db: Database.Database, agencyId: number, lead: Lead, assignIfMissing: boolean): Agent | null {
+async function resolveAgent(db: Db, agencyId: number, lead: Lead, assignIfMissing: boolean): Agent | null {
   if (lead.agent_id) {
     return (
-      (db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(lead.agent_id, agencyId) as Agent | undefined) ??
+      (await db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(lead.agent_id, agencyId) as Agent | undefined) ??
       null
     );
   }
   return assignIfMissing ? ensureLeadAgent(db, agencyId, lead.id) : null;
 }
 
-function queueAutomationMessage(
-  db: Database.Database,
+async function queueAutomationMessage(
+  db: Db,
   input: {
     agencyId: number;
     leadId?: number | null;
@@ -217,7 +217,7 @@ function queueAutomationMessage(
     scheduledFor?: string | null;
   }
 ): AutomationMessage {
-  const info = db
+  const info = await db
     .prepare(
       `INSERT INTO automation_messages
         (agency_id, lead_id, visit_id, agent_id, type, channel, recipient, subject, body, status, scheduled_for)
@@ -236,7 +236,7 @@ function queueAutomationMessage(
       input.status ?? "Queued",
       input.scheduledFor ?? null
     );
-  return db.prepare("SELECT * FROM automation_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as AutomationMessage;
+  return await db.prepare("SELECT * FROM automation_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as AutomationMessage;
 }
 
 function enquiryConfirmationCopy(agency: Agency, lead: Lead, summary: string): { subject: string; body: string } {
@@ -338,14 +338,14 @@ function reminderCopy(
   };
 }
 
-function cancelVisitReminders(db: Database.Database, agencyId: number, visitId: number): void {
-  db.prepare(
+async function cancelVisitReminders(db: Db, agencyId: number, visitId: number): void {
+  await db.prepare(
     `UPDATE automation_messages SET status = 'Cancelled'
      WHERE agency_id = ? AND visit_id = ? AND type = 'Appointment reminder' AND status IN ('Scheduled', 'Queued')`
   ).run(agencyId, visitId);
 }
 
-function scheduleReminders(db: Database.Database, agency: Agency, visit: VisitDetailRow, lead: Lead): void {
+function scheduleReminders(db: Db, agency: Agency, visit: VisitDetailRow, lead: Lead): void {
   const target = contactTarget(lead.email, lead.phone);
   if (!target) return;
   const copy = reminderCopy(agency, lead, visit);
@@ -384,8 +384,8 @@ function scheduleReminders(db: Database.Database, agency: Agency, visit: VisitDe
  * requirements, queues the confirmation email, alerts the agent and
  * schedules a follow-up reminder. Safe to call more than once.
  */
-export function runLeadAutomation(db: Database.Database, agency: Agency, leadId: number): void {
-  const lead = db
+export async function runLeadAutomation(db: Db, agency: Agency, leadId: number): void {
+  const lead = await db
     .prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ? AND source != 'Assistant test'")
     .get(leadId, agency.id) as Lead | undefined;
   if (!lead) return;
@@ -399,7 +399,7 @@ export function runLeadAutomation(db: Database.Database, agency: Agency, leadId:
 
   // Enquiry confirmation email to the customer.
   if (lead.email.trim()) {
-    const existing = db
+    const existing = await db
       .prepare("SELECT id FROM automation_messages WHERE agency_id = ? AND lead_id = ? AND type = 'Enquiry confirmation'")
       .get(agency.id, leadId);
     if (!existing) {
@@ -420,7 +420,7 @@ export function runLeadAutomation(db: Database.Database, agency: Agency, leadId:
   // Alert the assigned agent about the new lead.
   if (agent) {
     const target = contactTarget(agent.email, agent.phone);
-    const existing = db
+    const existing = await db
       .prepare("SELECT id FROM automation_messages WHERE agency_id = ? AND lead_id = ? AND type = 'Agent lead alert'")
       .get(agency.id, leadId);
     if (!existing && target) {
@@ -440,12 +440,12 @@ export function runLeadAutomation(db: Database.Database, agency: Agency, leadId:
   }
 
   // Schedule a follow-up reminder for the next morning.
-  const pending = db.prepare("SELECT id FROM followups WHERE lead_id = ? AND status = 'Pending'").get(leadId);
+  const pending = await db.prepare("SELECT id FROM followups WHERE lead_id = ? AND status = 'Pending'").get(leadId);
   if (!pending) {
     const title = `Follow up with ${lead.name.trim() || "website visitor"}`;
     const channel = lead.phone.trim() ? "WhatsApp" : "Email";
     const dueAt = nextMorningStamp();
-    db.prepare(
+    await db.prepare(
       "INSERT INTO followups (agency_id, lead_id, title, channel, due_at, status) VALUES (?, ?, ?, ?, ?, 'Pending')"
     ).run(agency.id, leadId, title, channel, dueAt);
     logAutomation(db, agency.id, "Follow-up reminder", `Scheduled for ${formatDateTime(dueAt)} · ${title}`, { leadId });
@@ -453,11 +453,11 @@ export function runLeadAutomation(db: Database.Database, agency: Agency, leadId:
 }
 
 /** Notifies an agent when a lead is assigned to them by hand. */
-export function notifyAgentOfLead(db: Database.Database, agency: Agency, leadId: number, agentId: number): void {
-  const lead = db
+export async function notifyAgentOfLead(db: Db, agency: Agency, leadId: number, agentId: number): void {
+  const lead = await db
     .prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ? AND source != 'Assistant test'")
     .get(leadId, agency.id) as Lead | undefined;
-  const agent = db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id) as Agent | undefined;
+  const agent = await db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id) as Agent | undefined;
   if (!lead || !agent) return;
   const target = contactTarget(agent.email, agent.phone);
   if (!target) return;
@@ -482,15 +482,15 @@ export function notifyAgentOfLead(db: Database.Database, agency: Agency, leadId:
  * Rescheduled: moves the reminders and alerts the agent.
  * Cancelled or completed: cancels pending reminders (and alerts the agent on cancel).
  */
-export function runVisitAutomation(
-  db: Database.Database,
+export async function runVisitAutomation(
+  db: Db,
   agency: Agency,
   visitId: number,
   event: VisitAutomationEvent
 ): void {
   const visit = getVisitDetail(db, agency.id, visitId);
   if (!visit) return;
-  const lead = db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(visit.lead_id, agency.id) as
+  const lead = await db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(visit.lead_id, agency.id) as
     | Lead
     | undefined;
   if (!lead) return;
@@ -565,7 +565,7 @@ export function runVisitAutomation(
   const summary = refreshLeadSummary(db, agency.id, lead.id);
   if (agent) {
     const target = contactTarget(agent.email, agent.phone);
-    const existing = db
+    const existing = await db
       .prepare("SELECT id FROM automation_messages WHERE agency_id = ? AND visit_id = ? AND type = 'Agent visit alert'")
       .get(agency.id, visitId);
     if (!existing && target) {
@@ -590,7 +590,7 @@ export function runVisitAutomation(
       );
     }
   }
-  const reminders = db
+  const reminders = await db
     .prepare(
       "SELECT id FROM automation_messages WHERE agency_id = ? AND visit_id = ? AND type = 'Appointment reminder' AND status != 'Cancelled'"
     )
@@ -600,7 +600,7 @@ export function runVisitAutomation(
 
 /** Lets call tracking write to the same activity log as other automations. */
 export function logCallActivity(
-  db: Database.Database,
+  db: Db,
   agencyId: number,
   type: string,
   detail: string,
@@ -610,18 +610,18 @@ export function logCallActivity(
 }
 
 /** Moves due reminders to the send queue and cancels reminders for closed visits. */
-export function processDueAutomation(
-  db: Database.Database,
+export async function processDueAutomation(
+  db: Db,
   agencyId: number
 ): { queued: number; cancelled: number } {
   const nowStamp = toLocalInput(new Date());
-  const queued = db
+  const queued = await db
     .prepare(
       `UPDATE automation_messages SET status = 'Queued'
        WHERE agency_id = ? AND status = 'Scheduled' AND scheduled_for IS NOT NULL AND scheduled_for != '' AND scheduled_for <= ?`
     )
     .run(agencyId, nowStamp);
-  const cancelled = db
+  const cancelled = await db
     .prepare(
       `UPDATE automation_messages SET status = 'Cancelled'
        WHERE agency_id = ? AND type = 'Appointment reminder' AND status IN ('Scheduled', 'Queued')

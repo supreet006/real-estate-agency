@@ -54,16 +54,16 @@ export default async function DashboardAnalyticsPage() {
   const db = getDb();
   const nowStamp = toLocalInput(new Date());
 
-  const properties = db
+  const properties = await db
     .prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY view_count DESC, id ASC")
     .all(agency.id) as Property[];
-  const leads = db
+  const leads = await db
     .prepare("SELECT * FROM leads WHERE agency_id = ? AND source != 'Assistant test' ORDER BY id DESC")
     .all(agency.id) as Lead[];
-  const visits = db
+  const visits = await db
     .prepare("SELECT status, scheduled_at FROM visits WHERE agency_id = ?")
     .all(agency.id) as Array<Pick<Visit, "status" | "scheduled_at">>;
-  const agentRows = db
+  const agentRows = await db
     .prepare(
       `SELECT a.id, a.name, a.role, a.active,
               COUNT(l.id) AS leads,

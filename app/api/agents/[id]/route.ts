@@ -26,7 +26,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const agentId = Number(id);
   const db = getDb();
-  const existing = db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id) as Agent | undefined;
+  const existing = await db.prepare("SELECT * FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id) as Agent | undefined;
   if (!existing) return NextResponse.json({ error: "Agent not found." }, { status: 404 });
 
   let body: Record<string, unknown>;
@@ -52,13 +52,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (password.length < 8) return NextResponse.json({ error: "Use a password with at least 8 characters." }, { status: 400 });
   }
   if (email && email !== existing.email.toLowerCase()) {
-    const duplicate = db
+    const duplicate = await db
       .prepare("SELECT id FROM agents WHERE agency_id = ? AND lower(email) = lower(?) AND id != ?")
       .get(agency.id, email, agentId);
     if (duplicate) return NextResponse.json({ error: "An agent with this email already exists in your team." }, { status: 409 });
   }
 
-  db.prepare("UPDATE agents SET name = ?, email = ?, phone = ?, role = ?, active = ? WHERE id = ? AND agency_id = ?").run(
+  await db.prepare("UPDATE agents SET name = ?, email = ?, phone = ?, role = ?, active = ? WHERE id = ? AND agency_id = ?").run(
     name.slice(0, 80),
     email.slice(0, 120),
     phone.slice(0, 40),
@@ -68,11 +68,11 @@ export async function PATCH(request: Request, { params }: Ctx) {
     agency.id
   );
   if (password) {
-    db.prepare("UPDATE agents SET password_hash = ? WHERE id = ? AND agency_id = ?").run(hashPassword(password), agentId, agency.id);
+    await db.prepare("UPDATE agents SET password_hash = ? WHERE id = ? AND agency_id = ?").run(hashPassword(password), agentId, agency.id);
   }
   return NextResponse.json({
     ok: true,
-    agent: db.prepare(`SELECT ${PUBLIC_AGENT_COLUMNS} FROM agents WHERE id = ?`).get(agentId) as PublicAgent,
+    agent: await db.prepare(`SELECT ${PUBLIC_AGENT_COLUMNS} FROM agents WHERE id = ?`).get(agentId) as PublicAgent,
   });
 }
 
@@ -89,9 +89,9 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const agentId = Number(id);
   const db = getDb();
-  const existing = db.prepare("SELECT id FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id);
+  const existing = await db.prepare("SELECT id FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id);
   if (!existing) return NextResponse.json({ error: "Agent not found." }, { status: 404 });
-  db.prepare("UPDATE leads SET agent_id = NULL WHERE agent_id = ? AND agency_id = ?").run(agentId, agency.id);
-  db.prepare("DELETE FROM agents WHERE id = ? AND agency_id = ?").run(agentId, agency.id);
+  await db.prepare("UPDATE leads SET agent_id = NULL WHERE agent_id = ? AND agency_id = ?").run(agentId, agency.id);
+  await db.prepare("DELETE FROM agents WHERE id = ? AND agency_id = ?").run(agentId, agency.id);
   return NextResponse.json({ ok: true });
 }

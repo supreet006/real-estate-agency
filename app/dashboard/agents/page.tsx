@@ -15,10 +15,10 @@ export default async function DashboardAgentsPage() {
   if (!planAllows(session.agency.plan, "agents")) redirect("/dashboard/plan?need=agents");
   const agency = session.agency;
   const db = getDb();
-  const agents = db
+  const agents = await db
     .prepare(`SELECT ${PUBLIC_AGENT_COLUMNS} FROM agents WHERE agency_id = ? ORDER BY active DESC, id ASC`)
     .all(agency.id) as PublicAgent[];
-  const rows = db
+  const rows = await db
     .prepare(
       "SELECT agent_id, COUNT(*) AS c FROM leads WHERE agency_id = ? AND agent_id IS NOT NULL AND source != 'Assistant test' GROUP BY agent_id"
     )

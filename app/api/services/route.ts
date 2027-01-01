@@ -31,12 +31,12 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
-  const info = db
+  const info = await db
     .prepare(
       `INSERT INTO services (agency_id, title, description, category, pricing_type, price_from, price_to, currency, features, file_url, file_name)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(agency.id, v.title, v.description, v.category, v.pricing_type, v.price_from, v.price_to, v.currency, v.features, fileUrl, fileName);
-  const service = db.prepare("SELECT * FROM services WHERE id = ?").get(Number(info.lastInsertRowid));
+  const service = await db.prepare("SELECT * FROM services WHERE id = ?").get(Number(info.lastInsertRowid));
   return NextResponse.json({ ok: true, service });
 }

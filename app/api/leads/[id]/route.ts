@@ -55,7 +55,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
   const db = getDb();
-  const existing = db
+  const existing = await db
     .prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ? AND source != 'Assistant test'")
     .get(leadId, agency.id) as Lead | undefined;
   if (!existing) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
@@ -77,7 +77,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     } else {
       const agentId = Number(body.agent_id);
       const agent = Number.isInteger(agentId)
-        ? db.prepare("SELECT id FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id)
+        ? await db.prepare("SELECT id FROM agents WHERE id = ? AND agency_id = ?").get(agentId, agency.id)
         : undefined;
       if (!agent) return NextResponse.json({ error: "Choose a valid agent." }, { status: 400 });
       updates.push("agent_id = ?");
@@ -132,9 +132,9 @@ export async function PATCH(request: Request, { params }: Ctx) {
     return NextResponse.json({ error: "A lead needs an email or phone number." }, { status: 400 });
   }
 
-  db.prepare(`UPDATE leads SET ${updates.join(", ")} WHERE id = ? AND agency_id = ?`).run(...values, leadId, agency.id);
+  await db.prepare(`UPDATE leads SET ${updates.join(", ")} WHERE id = ? AND agency_id = ?`).run(...values, leadId, agency.id);
 
-  const updated = db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id) as Lead;
+  const updated = await db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id) as Lead;
   refreshLeadSummary(db, agency.id, leadId);
   if (updated.agent_id && updated.agent_id !== existing.agent_id) {
     notifyAgentOfLead(db, agency, leadId, updated.agent_id);

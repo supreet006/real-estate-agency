@@ -31,7 +31,7 @@ export default async function DashboardLeadsPage({
   if (!planAllows(agency.plan, "crm")) redirect("/dashboard/plan?need=crm");
   const params = await searchParams;
   const db = getDb();
-  const leads = db
+  const leads = await db
     .prepare(
       `SELECT l.*, a.name AS agent_name
        FROM leads l LEFT JOIN agents a ON a.id = l.agent_id
@@ -39,32 +39,32 @@ export default async function DashboardLeadsPage({
        ORDER BY l.id DESC`
     )
     .all(agency.id) as LeadWithAgent[];
-  const agents = db
+  const agents = await db
     .prepare(`SELECT ${PUBLIC_AGENT_COLUMNS} FROM agents WHERE agency_id = ? ORDER BY active DESC, id ASC`)
     .all(agency.id) as PublicAgent[];
-  const followups = db
+  const followups = await db
     .prepare(
       `SELECT f.*, l.name AS lead_name, l.email AS lead_email, l.phone AS lead_phone
        FROM followups f JOIN leads l ON l.id = f.lead_id
        WHERE f.agency_id = ? ORDER BY f.status ASC, f.due_at ASC`
     )
     .all(agency.id) as FollowupWithLead[];
-  const currencyRow = db
+  const currencyRow = await db
     .prepare("SELECT currency FROM properties WHERE agency_id = ? AND currency != '' LIMIT 1")
     .get(agency.id) as { currency: string } | undefined;
   const defaultCurrency = currencyRow?.currency || defaultCurrencyFor(agency.country || "");
-  const properties = db
+  const properties = await db
     .prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC")
     .all(agency.id) as Property[];
 
   // Activity per lead, used to score how ready each lead is.
-  const messageCounts = db
+  const messageCounts = await db
     .prepare(
       `SELECT lead_id, COUNT(*) AS c FROM messages
        WHERE agency_id = ? GROUP BY lead_id`
     )
     .all(agency.id) as Array<{ lead_id: number; c: number }>;
-  const visitCounts = db
+  const visitCounts = await db
     .prepare(
       `SELECT lead_id,
               COUNT(*) AS total,
@@ -72,7 +72,7 @@ export default async function DashboardLeadsPage({
        FROM visits WHERE agency_id = ? GROUP BY lead_id`
     )
     .all(agency.id) as Array<{ lead_id: number; total: number; completed: number }>;
-  const followupCounts = db
+  const followupCounts = await db
     .prepare(
       `SELECT lead_id,
               COUNT(*) AS total,

@@ -71,10 +71,10 @@ export async function PATCH(request: Request) {
   }
 
   const db = getDb();
-  const taken = db.prepare("SELECT id FROM agencies WHERE slug = ? AND id != ?").get(next.slug, agency.id);
+  const taken = await db.prepare("SELECT id FROM agencies WHERE slug = ? AND id != ?").get(next.slug, agency.id);
   if (taken) return NextResponse.json({ error: "That web address is already in use. Try another one." }, { status: 409 });
 
-  db.prepare(
+  await db.prepare(
     `UPDATE agencies SET slug = ?, name = ?, type = ?, owner_name = ?, phone = ?, whatsapp = ?, city = ?, country = ?, address = ?,
       tagline = ?, about = ?, specialities = ?, license_no = ?, website = ?, years_experience = ?, cover_url = ?,
       ai_name = ?, ai_greeting = ?, ai_tone = ?, ai_enabled = ?
@@ -84,6 +84,6 @@ export async function PATCH(request: Request) {
     next.tagline, next.about, next.specialities, next.license_no, next.website, next.years_experience, next.cover_url,
     next.ai_name, next.ai_greeting, next.ai_tone, next.ai_enabled, agency.id
   );
-  const updated = db.prepare("SELECT * FROM agencies WHERE id = ?").get(agency.id) as Agency;
+  const updated = await db.prepare("SELECT * FROM agencies WHERE id = ?").get(agency.id) as Agency;
   return NextResponse.json({ ok: true, slug: updated.slug });
 }

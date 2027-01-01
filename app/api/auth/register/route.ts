@@ -10,10 +10,16 @@ import { getBaseUrl, sendVerificationEmail } from "@/lib/mail";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const SAMPLE_IMAGE_ONE =
-  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1400&q=80";
-const SAMPLE_IMAGE_TWO =
-  "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1400&q=80";
+const SAMPLE_IMAGES_APARTMENT = [
+  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1400&q=80",
+  "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1400&q=80",
+  "https://images.unsplash.com/photo-1560184897-ae75f418493e?auto=format&fit=crop&w=1400&q=80",
+];
+const SAMPLE_IMAGES_HOUSE = [
+  "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1400&q=80",
+  "https://images.unsplash.com/photo-1588880331179-bc9b93a8cb5e?auto=format&fit=crop&w=1400&q=80",
+  "https://images.unsplash.com/photo-1605276374104-dee2a0ed3cd6?auto=format&fit=crop&w=1400&q=80",
+];
 
 function seedSamples(agencyId: number, city: string, country: string, currency: string) {
   const db = getDb();
@@ -24,22 +30,22 @@ function seedSamples(agencyId: number, city: string, country: string, currency: 
   const buyServicePrice = isInr ? 25000 : 500;
   const valuationPrice = isInr ? 5000 : 150;
   const insertProperty = db.prepare(`
-    INSERT INTO properties (agency_id, title, description, type, purpose, price, currency, city, location, bedrooms, bathrooms, area, area_unit, features, image_url, status, featured)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sq ft', ?, ?, 'Available', ?)
+    INSERT INTO properties (agency_id, title, description, type, purpose, price, currency, city, location, bedrooms, bathrooms, area, area_unit, features, image_url, images, status, featured)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sq ft', ?, ?, ?, 'Available', ?)
   `);
   insertProperty.run(
     agencyId,
     "City Centre Apartment",
     "Sample listing added for you — replace this with your own property details. A bright two-bedroom apartment close to shops, transport and parks.",
     "Apartment", "Sale", salePrice, currency, city, "City Centre", 2, 2, 1120,
-    "Balcony, Parking, Lift, Close to transport", SAMPLE_IMAGE_ONE, 1
+    "Balcony, Parking, Lift, Close to transport", SAMPLE_IMAGES_APARTMENT[0], JSON.stringify(SAMPLE_IMAGES_APARTMENT), 1
   );
   insertProperty.run(
     agencyId,
     "Garden Family Home",
     "Sample listing added for you — replace this with your own property details. A quiet three-bedroom home with a private garden and space to park.",
     "House", "Rent", rentPrice, currency, city, "Garden District", 3, 2, 1650,
-    "Private garden, Parking, Storage room, Family neighbourhood", SAMPLE_IMAGE_TWO, 0
+    "Private garden, Parking, Storage room, Family neighbourhood", SAMPLE_IMAGES_HOUSE[0], JSON.stringify(SAMPLE_IMAGES_HOUSE), 0
   );
 
   const insertService = db.prepare(`
@@ -94,7 +100,7 @@ export async function POST(request: Request) {
   const finalCountry = country || settings.default_country;
   const currency = settings.default_currency;
   if (finalCity.length < 2) return NextResponse.json({ error: "Enter your city." }, { status: 400 });
-  const existing = db.prepare("SELECT id FROM agencies WHERE lower(email) = lower(?)").get(email);
+  const existing = await db.prepare("SELECT id FROM agencies WHERE lower(email) = lower(?)").get(email);
   if (existing) {
     return NextResponse.json({ error: "An account with this email already exists. Try signing in." }, { status: 409 });
   }
@@ -102,7 +108,7 @@ export async function POST(request: Request) {
   const baseSlug = slugify(name) || "agency";
   let slug = baseSlug;
   let suffix = 2;
-  while (db.prepare("SELECT id FROM agencies WHERE slug = ?").get(slug)) {
+  while (await db.prepare("SELECT id FROM agencies WHERE slug = ?").get(slug)) {
     slug = `${baseSlug}-${suffix}`;
     suffix += 1;
   }
@@ -112,14 +118,14 @@ export async function POST(request: Request) {
       ? "Hi! I'm your AI assistant. I can share my services, answer questions and book a discovery call. How can I help?"
       : "Hi! I'm your AI assistant. Looking to buy, rent or sell a property? I can share listings, answer questions and book a viewing.";
 
-  const info = db
+  const info = await db
     .prepare(
       `INSERT INTO agencies (slug, name, type, owner_name, email, password_hash, phone, city, country, ai_greeting, plan, plan_started_at, plan_renews_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'starter', ?, ?)`
     )
     .run(slug, name, type, ownerName, email, hashPassword(password), phone, finalCity, finalCountry, defaultGreeting, nowStamp(), monthFromNowStamp());
   const agencyId = Number(info.lastInsertRowid);
-  db.prepare("INSERT INTO agents (agency_id, name, email, phone, role) VALUES (?, ?, ?, ?, 'Owner')").run(
+  await db.prepare("INSERT INTO agents (agency_id, name, email, phone, role) VALUES (?, ?, ?, ?, 'Owner')").run(
     agencyId,
     ownerName,
     email,

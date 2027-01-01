@@ -14,7 +14,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const serviceId = Number(id);
   const db = getDb();
-  const existing = db.prepare("SELECT * FROM services WHERE id = ? AND agency_id = ?").get(serviceId, agency.id) as Service | undefined;
+  const existing = await db.prepare("SELECT * FROM services WHERE id = ? AND agency_id = ?").get(serviceId, agency.id) as Service | undefined;
   if (!existing) return NextResponse.json({ error: "Service not found." }, { status: 404 });
 
   let form: FormData;
@@ -45,7 +45,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     fileName = "";
   }
 
-  db.prepare(
+  await db.prepare(
     `UPDATE services SET title = ?, description = ?, category = ?, pricing_type = ?, price_from = ?, price_to = ?, currency = ?, features = ?, file_url = ?, file_name = ?
      WHERE id = ? AND agency_id = ?`
   ).run(v.title, v.description, v.category, v.pricing_type, v.price_from, v.price_to, v.currency, v.features, fileUrl, fileName, serviceId, agency.id);
@@ -53,7 +53,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if ((uploadedNew || v.removeFile) && existing.file_url && existing.file_url !== fileUrl) {
     removeStoredFileByUrl(existing.file_url);
   }
-  const service = db.prepare("SELECT * FROM services WHERE id = ?").get(serviceId);
+  const service = await db.prepare("SELECT * FROM services WHERE id = ?").get(serviceId);
   return NextResponse.json({ ok: true, service });
 }
 
@@ -63,9 +63,9 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const serviceId = Number(id);
   const db = getDb();
-  const existing = db.prepare("SELECT * FROM services WHERE id = ? AND agency_id = ?").get(serviceId, agency.id) as Service | undefined;
+  const existing = await db.prepare("SELECT * FROM services WHERE id = ? AND agency_id = ?").get(serviceId, agency.id) as Service | undefined;
   if (!existing) return NextResponse.json({ error: "Service not found." }, { status: 404 });
-  db.prepare("DELETE FROM services WHERE id = ? AND agency_id = ?").run(serviceId, agency.id);
+  await db.prepare("DELETE FROM services WHERE id = ? AND agency_id = ?").run(serviceId, agency.id);
   removeStoredFileByUrl(existing.file_url);
   return NextResponse.json({ ok: true });
 }

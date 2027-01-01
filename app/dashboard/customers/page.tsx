@@ -14,7 +14,7 @@ export default async function DashboardCustomersPage() {
   if (!planAllows(agency.plan, "crm")) redirect("/dashboard/plan?need=crm");
 
   const db = getDb();
-  const leads = db
+  const leads = await db
     .prepare(
       `SELECT l.*, a.name AS agent_name
        FROM leads l LEFT JOIN agents a ON a.id = l.agent_id
@@ -23,7 +23,7 @@ export default async function DashboardCustomersPage() {
     )
     .all(agency.id) as LeadWithAgent[];
 
-  const visitRows = db
+  const visitRows = await db
     .prepare("SELECT lead_id, COUNT(*) AS c FROM visits WHERE agency_id = ? GROUP BY lead_id")
     .all(agency.id) as Array<{ lead_id: number; c: number }>;
   const visitsByLead = new Map<number, number>();

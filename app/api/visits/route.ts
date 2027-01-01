@@ -27,10 +27,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a valid date and time." }, { status: 400 });
   }
   const db = getDb();
-  const lead = db.prepare("SELECT id, agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id) as
+  const lead = await db.prepare("SELECT id, agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id) as
     | { id: number; agent_id: number | null }
     | undefined;
-  const property = db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id);
+  const property = await db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id);
   if (!lead || !property) return NextResponse.json({ error: "Lead or property not found." }, { status: 404 });
   // Assign an agent first so the visit clash check and alert use the right person.
   const agent = lead.agent_id ? null : ensureLeadAgent(db, agency.id, leadId);
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     excludeVisitId: null,
   });
   if (conflict) return NextResponse.json({ error: visitConflictMessage(conflict) }, { status: 409 });
-  const info = db
+  const info = await db
     .prepare("INSERT INTO visits (agency_id, lead_id, property_id, scheduled_at, status, notes) VALUES (?, ?, ?, ?, 'Pending', ?)")
     .run(agency.id, leadId, propertyId, scheduledAt, notes);
   const visitId = Number(info.lastInsertRowid);

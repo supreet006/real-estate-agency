@@ -17,14 +17,14 @@ export async function PATCH(_request: Request, { params }: Ctx) {
   const messageId = Number(id);
   if (!Number.isInteger(messageId)) return NextResponse.json({ error: "Message not found." }, { status: 404 });
   const db = getDb();
-  const existing = db
+  const existing = await db
     .prepare("SELECT * FROM automation_messages WHERE id = ? AND agency_id = ?")
     .get(messageId, agency.id) as AutomationMessage | undefined;
   if (!existing) return NextResponse.json({ error: "Message not found." }, { status: 404 });
   if (existing.status !== "Queued") {
     return NextResponse.json({ error: "Only ready messages can be marked sent." }, { status: 400 });
   }
-  db.prepare("UPDATE automation_messages SET status = 'Sent', sent_at = CURRENT_TIMESTAMP WHERE id = ? AND agency_id = ?").run(
+  await db.prepare("UPDATE automation_messages SET status = 'Sent', sent_at = CURRENT_TIMESTAMP WHERE id = ? AND agency_id = ?").run(
     messageId,
     agency.id
   );

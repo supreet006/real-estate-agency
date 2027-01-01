@@ -12,7 +12,7 @@ export default async function DashboardCallsPage() {
   if (!agency) redirect("/login");
   if (!planAllows(agency.plan, "crm")) redirect("/dashboard/plan?need=crm");
   const db = getDb();
-  const calls = db
+  const calls = await db
     .prepare(
       `SELECT c.*, l.name AS lead_name, l.status AS lead_status
        FROM call_logs c LEFT JOIN leads l ON l.id = c.lead_id
@@ -20,7 +20,7 @@ export default async function DashboardCallsPage() {
        ORDER BY c.called_at DESC, c.id DESC LIMIT 300`
     )
     .all(agency.id) as CallLogWithLead[];
-  const leads = db
+  const leads = await db
     .prepare(
       "SELECT id, name, phone FROM leads WHERE agency_id = ? AND source != 'Assistant test' ORDER BY id DESC LIMIT 200"
     )

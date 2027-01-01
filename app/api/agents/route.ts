@@ -16,7 +16,7 @@ export async function GET() {
     return NextResponse.json({ error: planRequiredError("agents") }, { status: 403 });
   }
   const db = getDb();
-  const agents = db
+  const agents = await db
     .prepare(`SELECT ${PUBLIC_AGENT_COLUMNS} FROM agents WHERE agency_id = ? ORDER BY active DESC, id ASC`)
     .all(session.agency.id) as PublicAgent[];
   return NextResponse.json({ ok: true, agents });
@@ -54,13 +54,13 @@ export async function POST(request: Request) {
 
   const db = getDb();
   if (email) {
-    const duplicate = db.prepare("SELECT id FROM agents WHERE agency_id = ? AND lower(email) = lower(?)").get(agency.id, email);
+    const duplicate = await db.prepare("SELECT id FROM agents WHERE agency_id = ? AND lower(email) = lower(?)").get(agency.id, email);
     if (duplicate) return NextResponse.json({ error: "An agent with this email already exists in your team." }, { status: 409 });
   }
-  const info = db
+  const info = await db
     .prepare("INSERT INTO agents (agency_id, name, email, phone, role, password_hash) VALUES (?, ?, ?, ?, ?, ?)")
     .run(agency.id, name.slice(0, 80), email.slice(0, 120), phone.slice(0, 40), role, password ? hashPassword(password) : "");
-  const agent = db
+  const agent = await db
     .prepare(`SELECT ${PUBLIC_AGENT_COLUMNS} FROM agents WHERE id = ?`)
     .get(Number(info.lastInsertRowid)) as PublicAgent;
   return NextResponse.json({ ok: true, agent });

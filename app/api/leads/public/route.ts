@@ -32,21 +32,21 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
   if (!agency) return NextResponse.json({ error: "Agency not found." }, { status: 404 });
 
   // Optional property link: the enquiry then records which listing it is about.
   let interest = "General enquiry";
   const propertyId = Number(body.property_id);
   if (Number.isInteger(propertyId) && propertyId > 0) {
-    const property = db
+    const property = await db
       .prepare("SELECT title FROM properties WHERE id = ? AND agency_id = ?")
       .get(propertyId, agency.id) as { title: string } | undefined;
     if (!property) return NextResponse.json({ error: "Property not found." }, { status: 404 });
     interest = `Property enquiry: ${property.title}`.slice(0, 140);
   }
 
-  const info = db
+  const info = await db
     .prepare(
       "INSERT INTO leads (agency_id, source, name, email, phone, interest, message, status, consent) VALUES (?, 'Website form', ?, ?, ?, ?, ?, 'New', 1)"
     )

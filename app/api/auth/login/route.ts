@@ -18,14 +18,14 @@ export async function POST(request: Request) {
   }
   const db = getDb();
   // Super Admin (platform owner) login.
-  const admin = db.prepare("SELECT * FROM platform_admins WHERE lower(email) = lower(?)").get(email) as PlatformAdmin | undefined;
+  const admin = await db.prepare("SELECT * FROM platform_admins WHERE lower(email) = lower(?)").get(email) as PlatformAdmin | undefined;
   if (admin && verifyPassword(password, admin.password_hash)) {
     await setAdminCookie(admin.id);
     await clearSessionCookie();
     return NextResponse.json({ ok: true, role: "Super Admin", redirect: "/admin" });
   }
   // Agency admin (owner) login: the business email owns the full workspace.
-  const agency = db.prepare("SELECT * FROM agencies WHERE lower(email) = lower(?)").get(email) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE lower(email) = lower(?)").get(email) as Agency | undefined;
   if (agency && verifyPassword(password, agency.password_hash)) {
     if (agency.suspended) {
       return NextResponse.json({ error: "This agency account is paused. Contact the platform owner." }, { status: 403 });
@@ -34,12 +34,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, slug: agency.slug, role: "Owner" });
   }
   // Staff login: an active agent with its own password.
-  const agents = db
+  const agents = await db
     .prepare("SELECT * FROM agents WHERE lower(email) = lower(?) AND active = 1 AND password_hash != ''")
     .all(email) as Agent[];
   for (const agent of agents) {
     if (!verifyPassword(password, agent.password_hash)) continue;
-    const agentAgency = db.prepare("SELECT * FROM agencies WHERE id = ?").get(agent.agency_id) as Agency | undefined;
+    const agentAgency = await db.prepare("SELECT * FROM agencies WHERE id = ?").get(agent.agency_id) as Agency | undefined;
     if (!agentAgency) continue;
     if (agentAgency.suspended) {
       return NextResponse.json({ error: "This agency account is paused. Contact the platform owner." }, { status: 403 });

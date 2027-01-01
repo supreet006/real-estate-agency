@@ -22,7 +22,7 @@ export default async function DashboardPropertiesPage() {
   const agency = await getCurrentAgency();
   if (!agency) redirect("/login");
   const db = getDb();
-  const properties = db
+  const properties = await db
     .prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id DESC")
     .all(agency.id) as Property[];
   const defaultCurrency = properties[0]?.currency || defaultCurrencyFor(agency.country || "");

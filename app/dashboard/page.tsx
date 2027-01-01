@@ -145,17 +145,17 @@ export default async function DashboardOverviewPage({ searchParams }: PageProps)
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = (session.name || agency.owner_name || agency.name).split(" ")[0];
 
-  const leads = db
+  const leads = await db
     .prepare("SELECT * FROM leads WHERE agency_id = ? AND source != 'Assistant test' ORDER BY id DESC")
     .all(agency.id) as LeadWithAgent[];
   const newLeads = leads.filter((l) => l.status === "New");
   const recentLeads = leads.slice(0, 5);
 
-  const properties = db.prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY id DESC").all(agency.id) as Property[];
+  const properties = await db.prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY id DESC").all(agency.id) as Property[];
   const availableProperties = properties.filter((p) => p.status === "Available");
-  const services = db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id DESC").all(agency.id) as Service[];
+  const services = await db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id DESC").all(agency.id) as Service[];
 
-  const visits = db
+  const visits = await db
     .prepare(
       `SELECT v.*, l.name AS lead_name, l.email AS lead_email, l.phone AS lead_phone,
               p.title AS property_title, p.location AS property_location
@@ -169,7 +169,7 @@ export default async function DashboardOverviewPage({ searchParams }: PageProps)
   const upcomingAll = visits.filter((v) => (v.status === "Pending" || v.status === "Confirmed") && v.scheduled_at >= nowStamp);
   const upcomingVisits = upcomingAll.slice(0, 3);
 
-  const followups = db
+  const followups = await db
     .prepare(
       `SELECT f.*, l.name AS lead_name, l.email AS lead_email, l.phone AS lead_phone
        FROM followups f JOIN leads l ON l.id = f.lead_id
@@ -180,7 +180,7 @@ export default async function DashboardOverviewPage({ searchParams }: PageProps)
   const openFollowupCount = followups.filter((f) => f.status === "Pending").length;
   const doneFollowupCount = followups.filter((f) => f.status === "Done").length;
 
-  const agentRows = db
+  const agentRows = await db
     .prepare(
       `SELECT a.id, a.name, a.role,
               COUNT(l.id) AS leads,
@@ -194,7 +194,7 @@ export default async function DashboardOverviewPage({ searchParams }: PageProps)
     )
     .all(agency.id) as AgentRow[];
 
-  const activity = db
+  const activity = await db
     .prepare("SELECT * FROM automation_log WHERE agency_id = ? ORDER BY id DESC LIMIT 5")
     .all(agency.id) as AutomationLogEntry[];
 

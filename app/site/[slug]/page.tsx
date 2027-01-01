@@ -10,14 +10,14 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-function getAgencyBySlug(slug: string) {
+async function getAgencyBySlug(slug: string) {
   const db = getDb();
-  return db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  return await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const agency = getAgencyBySlug(slug);
+  const agency = await getAgencyBySlug(slug);
   if (!agency) return { title: "Agency not found" };
   const description =
     agency.tagline ||
@@ -39,13 +39,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AgencySitePage({ params }: PageProps) {
   const { slug } = await params;
   const db = getDb();
-  const agency = getAgencyBySlug(slug);
+  const agency = await getAgencyBySlug(slug);
   if (!agency) notFound();
 
-  const properties = db
+  const properties = await db
     .prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC")
     .all(agency.id) as Property[];
-  const services = db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id ASC").all(agency.id) as Service[];
+  const services = await db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id ASC").all(agency.id) as Service[];
 
   const siteAgency: SiteAgency = {
     id: agency.id,

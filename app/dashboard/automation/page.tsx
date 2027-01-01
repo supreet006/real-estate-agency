@@ -23,7 +23,7 @@ export default async function DashboardAutomationPage() {
   await deliverQueuedAutomation(db, agency.id);
   const delivery = getDeliveryState();
 
-  const messages = db
+  const messages = await db
     .prepare(
       `SELECT m.*, l.name AS lead_name, a.name AS agent_name
        FROM automation_messages m
@@ -34,11 +34,11 @@ export default async function DashboardAutomationPage() {
     )
     .all(agency.id) as AutomationMessageRow[];
 
-  const activity = db
+  const activity = await db
     .prepare("SELECT * FROM automation_log WHERE agency_id = ? ORDER BY id DESC LIMIT 40")
     .all(agency.id) as AutomationLogEntry[];
 
-  const summaries = db
+  const summaries = await db
     .prepare(
       `SELECT * FROM leads
        WHERE agency_id = ? AND source != 'Assistant test' AND summary != ''
@@ -46,7 +46,7 @@ export default async function DashboardAutomationPage() {
     )
     .all(agency.id) as Lead[];
 
-  const counts = db
+  const counts = await db
     .prepare(
       `SELECT
          COALESCE(SUM(CASE WHEN status = 'Queued' THEN 1 ELSE 0 END), 0) AS queued,
@@ -58,12 +58,12 @@ export default async function DashboardAutomationPage() {
     .get(agency.id) as { queued: number; scheduled: number; sent: number; cancelled: number };
 
   const assignedCount = (
-    db.prepare("SELECT COUNT(*) AS c FROM automation_log WHERE agency_id = ? AND type = 'Lead assigned'").get(agency.id) as {
+    await db.prepare("SELECT COUNT(*) AS c FROM automation_log WHERE agency_id = ? AND type = 'Lead assigned'").get(agency.id) as {
       c: number;
     }
   ).c;
   const summaryCount = (
-    db
+    await db
       .prepare("SELECT COUNT(*) AS c FROM leads WHERE agency_id = ? AND source != 'Assistant test' AND summary != ''")
       .get(agency.id) as { c: number }
   ).c;

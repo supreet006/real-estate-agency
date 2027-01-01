@@ -1,6 +1,42 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
+import { del, get, put } from "@vercel/blob";
+
+/** True when a Vercel Blob store is connected. Otherwise local disk is used for development. */
+function blobConfigured(): boolean {
+  return Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+}
+
+async function storeBuffer(storedName: string, buffer: Buffer, contentType: string): Promise<void> {
+  if (blobConfigured()) {
+    await put(storedName, buffer, {
+      access: "private",
+      contentType,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    });
+    return;
+  }
+  fs.writeFileSync(path.join(uploadDir(), storedName), buffer);
+}
+
+export async function readStoredFile(name: string): Promise<Buffer | null> {
+  if (blobConfigured()) {
+    try {
+      const result = await get(name, { access: "private", useCache: false });
+      if (!result || !result.stream) return null;
+      return Buffer.from(await new Response(result.stream).arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return fs.readFileSync(path.join(uploadDir(), name));
+  } catch {
+    return null;
+  }
+}
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
@@ -108,7 +144,7 @@ async function saveUploadFile(
   if (!hasValidSignature(ext, buffer)) return { error: `This file does not look like a valid ${ext.toUpperCase()} file.` };
   const storedName = `${randomBytes(12).toString("hex")}.${ext}`;
   try {
-    fs.writeFileSync(path.join(uploadDir(), storedName), buffer);
+    await storeBuffer(storedName, buffer, UPLOAD_TYPES[ext]);
   } catch {
     return { error: "Could not save the file. Please try again." };
   }
@@ -141,7 +177,7 @@ export async function savePropertyPhoto(file: File): Promise<{ error: string } |
   if (!hasValidSignature(ext, buffer)) return { error: `This photo does not look like a valid ${ext.toUpperCase()} file.` };
   const storedName = `${randomBytes(12).toString("hex")}.${ext}`;
   try {
-    fs.writeFileSync(path.join(uploadDir(), storedName), buffer);
+    await storeBuffer(storedName, buffer, UPLOAD_TYPES[ext]);
   } catch {
     return { error: "Could not save the photo. Please try again." };
   }
@@ -149,12 +185,13 @@ export async function savePropertyPhoto(file: File): Promise<{ error: string } |
   return { value: { fileUrl: `/api/files/${storedName}`, fileName: safeDisplay, storedName } };
 }
 
-export function removeStoredFileByUrl(fileUrl: string) {
+export async function removeStoredFileByUrl(fileUrl: string): Promise<void> {
   if (!fileUrl?.startsWith("/api/files/")) return;
   const name = fileUrl.slice("/api/files/".length);
   if (!isSafeStoredName(name)) return;
   try {
-    fs.unlinkSync(path.join(uploadDir(), name));
+    if (blobConfigured()) await del(name);
+    else fs.unlinkSync(path.join(uploadDir(), name));
   } catch {
     // File may already be gone. Nothing to do.
   }

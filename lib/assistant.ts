@@ -1228,28 +1228,28 @@ function normalizeSessionId(value: unknown): string | null {
   return /^[A-Za-z0-9_-]{6,80}$/.test(trimmed) ? trimmed : null;
 }
 
-function applyEffects(agencyId: number, leadId: number, effects: Effect[]) {
+async function applyEffects(agencyId: number, leadId: number, effects: Effect[]) {
   const db = getDb();
   for (const effect of effects) {
     if (effect.type === "book_visit") {
-      const property = db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(effect.propertyId, agencyId);
+      const property = await db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(effect.propertyId, agencyId);
       if (!property) continue;
-      const existing = db
+      const existing = await db
         .prepare("SELECT id FROM visits WHERE lead_id = ? AND property_id = ? AND scheduled_at = ?")
         .get(leadId, effect.propertyId, effect.scheduledAt);
       if (existing) continue;
-      const visitInfo = db
+      const visitInfo = await db
         .prepare(
           "INSERT INTO visits (agency_id, lead_id, property_id, scheduled_at, status, notes) VALUES (?, ?, ?, ?, 'Pending', ?)"
         )
         .run(agencyId, leadId, effect.propertyId, effect.scheduledAt, effect.notes);
-      const agency = db.prepare("SELECT * FROM agencies WHERE id = ?").get(agencyId) as Agency | undefined;
+      const agency = await db.prepare("SELECT * FROM agencies WHERE id = ?").get(agencyId) as Agency | undefined;
       if (agency) runVisitAutomation(db, agency, Number(visitInfo.lastInsertRowid), "Booked");
     }
     if (effect.type === "followup") {
-      const existing = db.prepare("SELECT id FROM followups WHERE lead_id = ? AND status = 'Pending'").get(leadId);
+      const existing = await db.prepare("SELECT id FROM followups WHERE lead_id = ? AND status = 'Pending'").get(leadId);
       if (existing) continue;
-      db.prepare(
+      await db.prepare(
         "INSERT INTO followups (agency_id, lead_id, title, channel, due_at, status) VALUES (?, ?, ?, ?, ?, 'Pending')"
       ).run(agencyId, leadId, effect.title, effect.channel, effect.dueAt);
     }
@@ -1278,30 +1278,30 @@ export async function handleChat(
   if (typeof rawMessage !== "string" || !rawMessage.trim()) return { ok: false, error: "Please type a message." };
   const message = rawMessage.trim().slice(0, 1000);
   const db = getDb();
-  const agency = db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
+  const agency = await db.prepare("SELECT * FROM agencies WHERE slug = ?").get(slug) as Agency | undefined;
   if (!agency) return { ok: false, error: "Agency not found." };
 
-  let lead = db
+  let lead = await db
     .prepare("SELECT * FROM leads WHERE agency_id = ? AND session_id = ?")
     .get(agency.id, sessionId) as Lead | undefined;
   if (!lead) {
-    const info = db
+    const info = await db
       .prepare("INSERT INTO leads (agency_id, session_id, source, interest, message, status) VALUES (?, ?, 'AI Assistant', '', ?, 'New')")
       .run(agency.id, sessionId, message.slice(0, 160));
-    lead = db.prepare("SELECT * FROM leads WHERE id = ?").get(Number(info.lastInsertRowid)) as Lead;
+    lead = await db.prepare("SELECT * FROM leads WHERE id = ?").get(Number(info.lastInsertRowid)) as Lead;
   }
 
   if (!agency.ai_enabled) {
-    db.prepare("INSERT INTO messages (lead_id, agency_id, role, content) VALUES (?, ?, 'user', ?)").run(lead.id, agency.id, message);
-    db.prepare("INSERT INTO messages (lead_id, agency_id, role, content) VALUES (?, ?, 'assistant', ?)").run(lead.id, agency.id, OFFLINE_REPLY);
+    await db.prepare("INSERT INTO messages (lead_id, agency_id, role, content) VALUES (?, ?, 'user', ?)").run(lead.id, agency.id, message);
+    await db.prepare("INSERT INTO messages (lead_id, agency_id, role, content) VALUES (?, ?, 'assistant', ?)").run(lead.id, agency.id, OFFLINE_REPLY);
     const offlineEmail = message.match(EMAIL_RE)?.[0] ?? "";
     const offlinePhone = extractPhone(message);
     const offlineConsent = offlineEmail || offlinePhone ? 1 : 0;
-    db.prepare(
+    await db.prepare(
       "UPDATE leads SET message = COALESCE(NULLIF(message, ''), ?), email = CASE WHEN email = '' THEN ? ELSE email END, phone = CASE WHEN phone = '' THEN ? ELSE phone END, consent = CASE WHEN ? = 1 THEN 1 ELSE consent END WHERE id = ?"
     ).run(message.slice(0, 160), offlineEmail, offlinePhone, offlineConsent, lead.id);
     if (offlineEmail || offlinePhone) {
-      const offlineLead = db.prepare("SELECT * FROM leads WHERE id = ?").get(lead.id) as Lead;
+      const offlineLead = await db.prepare("SELECT * FROM leads WHERE id = ?").get(lead.id) as Lead;
       runLeadAutomation(db, agency, offlineLead.id);
     }
     applyEffects(agency.id, lead.id, [
@@ -1310,9 +1310,9 @@ export async function handleChat(
     return { ok: true, reply: OFFLINE_REPLY, quickReplies: [] };
   }
 
-  const properties = db.prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC").all(agency.id) as Property[];
-  const services = db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id ASC").all(agency.id) as Service[];
-  const historyRows = db
+  const properties = await db.prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC").all(agency.id) as Property[];
+  const services = await db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id ASC").all(agency.id) as Service[];
+  const historyRows = await db
     .prepare("SELECT role, content FROM messages WHERE lead_id = ? ORDER BY id DESC LIMIT 12")
     .all(lead.id) as Array<{ role: string; content: string }>;
   const history = historyRows.reverse();
@@ -1323,12 +1323,12 @@ export async function handleChat(
   const before = { name: state.name, email: state.email, phone: state.phone };
   const result = await runEngine(agency, properties, services, state, message, history);
 
-  db.prepare("INSERT INTO messages (lead_id, agency_id, role, content) VALUES (?, ?, 'user', ?)").run(lead.id, agency.id, message);
+  await db.prepare("INSERT INTO messages (lead_id, agency_id, role, content) VALUES (?, ?, 'user', ?)").run(lead.id, agency.id, message);
 
   const interest = result.state.interest || lead.interest || message.slice(0, 140);
   const firstMessage = lead.message || message.slice(0, 160);
   const status = result.state.status;
-  db.prepare(
+  await db.prepare(
     "UPDATE leads SET name = ?, email = ?, phone = ?, interest = ?, message = ?, status = ?, context = ?, consent = ?, budget = ?, budget_currency = ?, preferences = ? WHERE id = ?"
   ).run(
     result.state.name || before.name,
@@ -1350,7 +1350,7 @@ export async function handleChat(
   }
   applyEffects(agency.id, lead.id, result.effects);
   const chatProperties = result.properties.map(toChatProperty);
-  db.prepare("INSERT INTO messages (lead_id, agency_id, role, content, meta) VALUES (?, ?, 'assistant', ?, ?)").run(
+  await db.prepare("INSERT INTO messages (lead_id, agency_id, role, content, meta) VALUES (?, ?, 'assistant', ?, ?)").run(
     lead.id,
     agency.id,
     result.reply,
@@ -1381,8 +1381,8 @@ export async function handlePreviewChat(
   if (!agency.ai_enabled) return { ok: true, reply: OFFLINE_REPLY, quickReplies: [] };
 
   const db = getDb();
-  const properties = db.prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC").all(agency.id) as Property[];
-  const services = db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id ASC").all(agency.id) as Service[];
+  const properties = await db.prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC").all(agency.id) as Property[];
+  const services = await db.prepare("SELECT * FROM services WHERE agency_id = ? ORDER BY id ASC").all(agency.id) as Service[];
 
   const store = (globalForPreview.__dariPreview ??= new Map<string, PreviewEntry>());
   if (store.size > 200) {
@@ -1432,13 +1432,13 @@ export async function getChatHistory(slug: string, rawSessionId: unknown): Promi
   const sessionId = normalizeSessionId(rawSessionId);
   if (!sessionId) return { messages: [], contactSaved: false };
   const db = getDb();
-  const agency = db.prepare("SELECT id FROM agencies WHERE slug = ?").get(slug) as { id: number } | undefined;
+  const agency = await db.prepare("SELECT id FROM agencies WHERE slug = ?").get(slug) as { id: number } | undefined;
   if (!agency) return { messages: [], contactSaved: false };
-  const lead = db
+  const lead = await db
     .prepare("SELECT id, name, email, phone FROM leads WHERE agency_id = ? AND session_id = ?")
     .get(agency.id, sessionId) as { id: number; name: string; email: string; phone: string } | undefined;
   if (!lead) return { messages: [], contactSaved: false };
-  const rows = db
+  const rows = await db
     .prepare("SELECT role, content, meta FROM messages WHERE lead_id = ? ORDER BY id ASC LIMIT 100")
     .all(lead.id) as Array<{ role: "user" | "assistant"; content: string; meta: string }>;
   const messages: ChatHistoryMessage[] = rows.map((row) => {

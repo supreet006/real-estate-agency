@@ -11,7 +11,7 @@ export default async function DashboardDocumentsPage() {
   if (!session) redirect("/login");
   const agency = session.agency;
   const db = getDb();
-  const documents = db
+  const documents = await db
     .prepare(
       `SELECT d.*, p.title AS property_title
        FROM property_documents d
@@ -20,7 +20,7 @@ export default async function DashboardDocumentsPage() {
        ORDER BY d.id DESC`
     )
     .all(agency.id) as PropertyDocumentWithProperty[];
-  const properties = db
+  const properties = await db
     .prepare("SELECT id, title, location, city FROM properties WHERE agency_id = ? ORDER BY title ASC")
     .all(agency.id) as Array<{ id: number; title: string; location: string; city: string }>;
 

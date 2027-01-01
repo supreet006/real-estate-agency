@@ -24,13 +24,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   processDueAutomation(db, agency.id);
   after(() => deliverQueuedAutomation(db, agency.id));
   const newLeads = (
-    db.prepare("SELECT COUNT(*) AS c FROM leads WHERE agency_id = ? AND status = 'New' AND source != 'Assistant test'").get(agency.id) as { c: number }
+    await db.prepare("SELECT COUNT(*) AS c FROM leads WHERE agency_id = ? AND status = 'New' AND source != 'Assistant test'").get(agency.id) as { c: number }
   ).c;
   const pendingVisits = (
-    db.prepare("SELECT COUNT(*) AS c FROM visits WHERE agency_id = ? AND status = 'Pending'").get(agency.id) as { c: number }
+    await db.prepare("SELECT COUNT(*) AS c FROM visits WHERE agency_id = ? AND status = 'Pending'").get(agency.id) as { c: number }
   ).c;
   const pendingFollowups = (
-    db.prepare("SELECT COUNT(*) AS c FROM followups WHERE agency_id = ? AND status = 'Pending'").get(agency.id) as { c: number }
+    await db.prepare("SELECT COUNT(*) AS c FROM followups WHERE agency_id = ? AND status = 'Pending'").get(agency.id) as { c: number }
   ).c;
 
   return (

@@ -16,7 +16,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const documentId = Number(id);
   const db = getDb();
-  const existing = db
+  const existing = await db
     .prepare("SELECT * FROM property_documents WHERE id = ? AND agency_id = ?")
     .get(documentId, agency.id) as PropertyDocument | undefined;
   if (!existing) return NextResponse.json({ error: "Document not found." }, { status: 404 });
@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (value === null) {
       propertyId = null;
     } else if (Number.isInteger(value) && value > 0) {
-      const property = db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(value, agency.id);
+      const property = await db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(value, agency.id);
       if (!property) return NextResponse.json({ error: "Choose a valid property." }, { status: 400 });
       propertyId = value;
     } else {
@@ -70,7 +70,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     }
   }
 
-  db.prepare(
+  await db.prepare(
     `UPDATE property_documents
      SET property_id = ?, title = ?, category = ?, notes = ?, status = ?, verification_note = ?, verified_by = ?, verified_at = ?
      WHERE id = ? AND agency_id = ?`
@@ -86,7 +86,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     documentId,
     agency.id
   );
-  const document = db.prepare("SELECT * FROM property_documents WHERE id = ? AND agency_id = ?").get(documentId, agency.id);
+  const document = await db.prepare("SELECT * FROM property_documents WHERE id = ? AND agency_id = ?").get(documentId, agency.id);
   return NextResponse.json({ ok: true, document });
 }
 
@@ -97,11 +97,11 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const documentId = Number(id);
   const db = getDb();
-  const existing = db
+  const existing = await db
     .prepare("SELECT * FROM property_documents WHERE id = ? AND agency_id = ?")
     .get(documentId, agency.id) as PropertyDocument | undefined;
   if (!existing) return NextResponse.json({ error: "Document not found." }, { status: 404 });
-  db.prepare("DELETE FROM property_documents WHERE id = ? AND agency_id = ?").run(documentId, agency.id);
+  await db.prepare("DELETE FROM property_documents WHERE id = ? AND agency_id = ?").run(documentId, agency.id);
   removeStoredFileByUrl(existing.file_url);
   return NextResponse.json({ ok: true });
 }

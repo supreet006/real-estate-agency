@@ -15,7 +15,7 @@ export async function PATCH(_request: Request, { params }: Ctx) {
   const notificationId = Number(id);
   if (!Number.isInteger(notificationId)) return NextResponse.json({ error: "Notification not found." }, { status: 404 });
   const db = getDb();
-  const info = db
+  const info = await db
     .prepare("UPDATE visit_notifications SET status = 'Sent' WHERE id = ? AND agency_id = ?")
     .run(notificationId, agency.id);
   if (!info.changes) return NextResponse.json({ error: "Notification not found." }, { status: 404 });

@@ -15,9 +15,9 @@ export const metadata: Metadata = {
     "Find real estate agencies, property dealers and independent consultants. Visit their profiles, browse listings and chat with their AI assistants.",
 };
 
-export default function AgenciesPage() {
+export default async function AgenciesPage() {
   const db = getDb();
-  const agencies = db
+  const agencies = await db
     .prepare(
       `SELECT a.id, a.slug, a.name, a.type, a.city, a.country, a.tagline, a.specialities, a.cover_url, a.years_experience,
         (SELECT COUNT(*) FROM properties p WHERE p.agency_id = a.id AND p.status = 'Available') AS property_count,

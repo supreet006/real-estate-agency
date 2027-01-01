@@ -39,18 +39,18 @@ export async function POST(request: Request) {
 
   let leadId: number | null = null;
   if (typeof body.lead_id === "number" && Number.isInteger(body.lead_id) && body.lead_id > 0) {
-    const lead = db.prepare("SELECT id FROM leads WHERE id = ? AND agency_id = ?").get(body.lead_id, agency.id);
+    const lead = await db.prepare("SELECT id FROM leads WHERE id = ? AND agency_id = ?").get(body.lead_id, agency.id);
     if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
     leadId = body.lead_id;
   } else if (createLead) {
     const digits = phone.replace(/\D/g, "");
-    const existing = db
+    const existing = await db
       .prepare("SELECT id FROM leads WHERE agency_id = ? AND source != 'Assistant test' AND replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ? ORDER BY id DESC LIMIT 1")
       .get(agency.id, `%${digits.slice(-9)}%`) as { id: number } | undefined;
     if (existing) {
       leadId = existing.id;
     } else {
-      const info = db
+      const info = await db
         .prepare(
           "INSERT INTO leads (agency_id, session_id, name, phone, source, interest, message, status, consent, created_at) VALUES (?, ?, ?, ?, 'Missed call', '', ?, 'New', 1, datetime('now'))"
         )
@@ -59,19 +59,19 @@ export async function POST(request: Request) {
     }
   }
 
-  const insert = db
+  const insert = await db
     .prepare(
       "INSERT INTO call_logs (agency_id, lead_id, caller_name, phone, status, note, source, called_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     )
     .run(agency.id, leadId, callerName, phone, status, note, "Manual", calledAt);
-  const call = db.prepare("SELECT * FROM call_logs WHERE id = ?").get(Number(insert.lastInsertRowid)) as CallLog;
+  const call = await db.prepare("SELECT * FROM call_logs WHERE id = ?").get(Number(insert.lastInsertRowid)) as CallLog;
 
   if (leadId && createLead && status === "Missed") {
     try {
       runLeadAutomation(db, agency as Agency, leadId);
-      const lead = db.prepare("SELECT * FROM leads WHERE id = ?").get(leadId) as Lead | undefined;
+      const lead = await db.prepare("SELECT * FROM leads WHERE id = ?").get(leadId) as Lead | undefined;
       if (lead && !lead.interest) {
-        db.prepare("UPDATE leads SET interest = ? WHERE id = ?").run("Missed call follow-up", leadId);
+        await db.prepare("UPDATE leads SET interest = ? WHERE id = ?").run("Missed call follow-up", leadId);
       }
       logCallActivity(db, agency.id, "Missed call logged", `${callerName || phone} missed a call. A lead and follow-up were created.`, {
         leadId,
