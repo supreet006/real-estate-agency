@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const token = typeof body.token === "string" ? body.token.trim() : "";
   if (!token) return NextResponse.json({ error: "This verification link is incomplete." }, { status: 400 });
 
-  const result = verifyEmailToken(token);
+  const result = await verifyEmailToken(token);
   if (result === "verified" || result === "already") return NextResponse.json({ ok: true, status: result });
   return NextResponse.json(
     {

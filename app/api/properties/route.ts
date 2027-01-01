@@ -30,6 +30,6 @@ export async function POST(request: Request) {
       v.market_value, v.valuation_verified, v.valuation_source, v.tour_url, JSON.stringify(v.tour_images)
     );
   const property = await db.prepare("SELECT * FROM properties WHERE id = ?").get(Number(info.lastInsertRowid));
-  recordPriceSnapshot(db, agency.id, Number(info.lastInsertRowid), v.price);
+  await recordPriceSnapshot(db, agency.id, Number(info.lastInsertRowid), v.price);
   return NextResponse.json({ ok: true, property });
 }

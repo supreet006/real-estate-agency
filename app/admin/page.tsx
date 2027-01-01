@@ -12,7 +12,7 @@ export default async function AdminPage() {
   if (!admin) redirect("/login");
 
   const db = getDb();
-  const settings = getPlatformSettings(db);
+  const settings = await getPlatformSettings(db);
   const agencies = await db
     .prepare(
       `SELECT a.id, a.name, a.slug, a.type, a.city, a.country, a.plan, a.suspended, a.plan_started_at, a.plan_renews_at, a.created_at,

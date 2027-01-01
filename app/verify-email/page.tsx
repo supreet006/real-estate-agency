@@ -44,7 +44,7 @@ const COPY: Record<
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const params = await searchParams;
   const token = typeof params.token === "string" ? params.token : "";
-  const result: VerifyEmailResult = token ? verifyEmailToken(token) : "invalid";
+  const result: VerifyEmailResult = token ? await verifyEmailToken(token) : "invalid";
   const copy = COPY[result];
   const Icon = copy.icon;
 

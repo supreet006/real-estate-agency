@@ -287,14 +287,14 @@ function quickFor(lang: LocalLang): string[] {
  * services, callbacks and viewing bookings. Anything else gets a clear
  * localized fallback with quick replies.
  */
-export function runLocalizedEngine(
+export async function runLocalizedEngine(
   agency: Agency,
   allProperties: Property[],
   services: Service[],
   initialState: EngineState,
   rawMessage: string,
   preferredLang: ChatLang | null | undefined
-): LocalResult | null {
+): Promise<LocalResult | null> {
   const scriptLang = detectScriptLang(rawMessage);
   const lang: LocalLang | null = scriptLang || (preferredLang === "hi" || preferredLang === "pa" ? preferredLang : null);
   if (!lang) return null;
@@ -378,7 +378,7 @@ export function runLocalizedEngine(
   };
 
   const bookingWord = /book|schedule|appointment|viewing|visit|बुक|विज़िट|मुलाकात|दिखाने का समय|देखने आना|आना चाहता|ਬੁੱਕ|ਵਿਜ਼ਿਟ|ਮੁਲਾਕਾਤ|ਦਿਖਾਉਣ ਦਾ ਸਮਾਂ|ਦੇਖਣ ਆਉਣਾ|ਆਉਣਾ ਚਾਹੁੰਦਾ/i;
-  const startBooking = (property: Property): LocalResult => {
+  const startBooking = async (property: Property): Promise<LocalResult> => {
     cardProperties = [property];
     state.interest = property.title;
     ctx.lastPropertyId = property.id;
@@ -423,7 +423,7 @@ export function runLocalizedEngine(
       );
     }
     const db = getDb();
-    const conflict = findVisitConflictForLead(db, agency.id, state.leadId, property.id, when.stamp, null);
+    const conflict = await findVisitConflictForLead(db, agency.id, state.leadId, property.id, when.stamp, null);
     if (conflict) {
       ctx.pendingVisitAt = null;
       return finalize(
@@ -464,10 +464,10 @@ export function runLocalizedEngine(
   if (ctx.pendingIntent === "book_visit" && ctx.pendingPropertyId && hasContact) {
     const pendingProperty = properties.find((p) => p.id === ctx.pendingPropertyId);
     if (pendingProperty) {
-      if (!ctx.pendingVisitAt) return startBooking(pendingProperty);
+      if (!ctx.pendingVisitAt) return await startBooking(pendingProperty);
       const when = ctx.pendingVisitAt;
       const db = getDb();
-      const conflict = findVisitConflictForLead(db, agency.id, state.leadId, pendingProperty.id, when, null);
+      const conflict = await findVisitConflictForLead(db, agency.id, state.leadId, pendingProperty.id, when, null);
       if (conflict) {
         ctx.pendingVisitAt = null;
         return finalize(
@@ -593,7 +593,7 @@ export function runLocalizedEngine(
     ctx.shownPropertyIds = [property.id];
     state.interest = property.title;
     cardProperties = [property];
-    if (ctx.pendingIntent === "book_visit") return startBooking(property);
+    if (ctx.pendingIntent === "book_visit") return await startBooking(property);
     return finalize(propertyDetailsLocal(property, lang), [
       t(lang, "विज़िट बुक करो", "ਵਿਜ਼ਿਟ ਬੁੱਕ ਕਰੋ"),
       t(lang, "और जानकारी", "ਹੋਰ ਜਾਣਕਾਰੀ"),
@@ -628,7 +628,7 @@ export function runLocalizedEngine(
         options.map((p) => p.title)
       );
     }
-    return startBooking(property);
+    return await startBooking(property);
   }
 
   // 7. Property details or follow-up question about the last property.

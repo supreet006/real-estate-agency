@@ -17,7 +17,7 @@ const DEFAULTS: PlatformSettings = {
 };
 
 /** Reads the platform-wide settings managed by the Super Admin. */
-export async function getPlatformSettings(db: Db): PlatformSettings {
+export async function getPlatformSettings(db: Db): Promise<PlatformSettings> {
   let values = new Map<string, string>();
   try {
     const rows = await db.prepare("SELECT key, value FROM platform_settings").all() as Array<{ key: string; value: string }>;

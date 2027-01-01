@@ -33,8 +33,8 @@ export async function POST(request: Request) {
   const property = await db.prepare("SELECT id FROM properties WHERE id = ? AND agency_id = ?").get(propertyId, agency.id);
   if (!lead || !property) return NextResponse.json({ error: "Lead or property not found." }, { status: 404 });
   // Assign an agent first so the visit clash check and alert use the right person.
-  const agent = lead.agent_id ? null : ensureLeadAgent(db, agency.id, leadId);
-  const conflict = findVisitConflict(db, agency.id, {
+  const agent = lead.agent_id ? null : await ensureLeadAgent(db, agency.id, leadId);
+  const conflict = await findVisitConflict(db, agency.id, {
     propertyId,
     scheduledAt,
     agentId: agent?.id ?? lead.agent_id,
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     .prepare("INSERT INTO visits (agency_id, lead_id, property_id, scheduled_at, status, notes) VALUES (?, ?, ?, ?, 'Pending', ?)")
     .run(agency.id, leadId, propertyId, scheduledAt, notes);
   const visitId = Number(info.lastInsertRowid);
-  runVisitAutomation(db, agency, visitId, "Booked");
+  await runVisitAutomation(db, agency, visitId, "Booked");
   after(() => deliverQueuedAutomation(db, agency.id));
   return NextResponse.json({ ok: true, id: visitId });
 }

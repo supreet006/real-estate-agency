@@ -92,7 +92,7 @@ export async function POST(request: Request) {
   if (password.length < 8) return NextResponse.json({ error: "Use a password with at least 8 characters." }, { status: 400 });
 
   const db = getDb();
-  const settings = getPlatformSettings(db);
+  const settings = await getPlatformSettings(db);
   if (!settings.allow_registrations) {
     return NextResponse.json({ error: "New registrations are paused. Please try again later." }, { status: 403 });
   }
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
 
   seedSamples(agencyId, finalCity, finalCountry, currency);
 
-  const verifyToken = createEmailVerifyToken(agencyId);
+  const verifyToken = await createEmailVerifyToken(agencyId);
   const verifyUrl = `${getBaseUrl(request)}/verify-email?token=${verifyToken}`;
   const mail = await sendVerificationEmail({ to: email, name: ownerName || name, verifyUrl });
   const devVerifyUrl =

@@ -45,7 +45,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!Number.isInteger(visitId)) return NextResponse.json({ error: "Visit not found." }, { status: 404 });
 
   const db = getDb();
-  const visit = getVisitDetail(db, agency.id, visitId);
+  const visit = await getVisitDetail(db, agency.id, visitId);
   if (!visit) return NextResponse.json({ error: "Visit not found." }, { status: 404 });
 
   const nextStatus = hasStatus ? (body.status as Visit["status"]) : visit.status;
@@ -53,7 +53,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const timeChanged = nextTime !== visit.scheduled_at;
 
   if (timeChanged && nextStatus !== "Cancelled") {
-    const conflict = findVisitConflict(db, agency.id, {
+    const conflict = await findVisitConflict(db, agency.id, {
       propertyId: visit.property_id,
       scheduledAt: nextTime,
       agentId: visit.lead_agent_id,
@@ -84,7 +84,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
       scheduledAt: nextTime,
       kind,
     });
-    notification = queueVisitNotification(
+    notification = await queueVisitNotification(
       db,
       agency.id,
       visitId,
@@ -95,11 +95,11 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   // Keep automated reminders and agent alerts in step with the visit.
   if (nextStatus === "Cancelled" && visit.status !== "Cancelled") {
-    runVisitAutomation(db, agency, visitId, "Cancelled");
+    await runVisitAutomation(db, agency, visitId, "Cancelled");
   } else if (nextStatus === "Completed" && visit.status !== "Completed") {
-    runVisitAutomation(db, agency, visitId, "Completed");
+    await runVisitAutomation(db, agency, visitId, "Completed");
   } else if (timeChanged && (nextStatus === "Pending" || nextStatus === "Confirmed")) {
-    runVisitAutomation(db, agency, visitId, "Rescheduled");
+    await runVisitAutomation(db, agency, visitId, "Rescheduled");
   }
 
   after(() => deliverQueuedAutomation(db, agency.id));

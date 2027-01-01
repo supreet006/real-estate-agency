@@ -17,11 +17,11 @@ export async function POST(request: Request) {
   }
 
   const message = "If an account exists for that email, we sent a reset link. The link expires in 30 minutes.";
-  const account = findAccountByEmail(email);
+  const account = await findAccountByEmail(email);
   let devResetUrl: string | undefined;
 
   if (account) {
-    const token = createPasswordResetToken(account.accountType, account.accountId);
+    const token = await createPasswordResetToken(account.accountType, account.accountId);
     const resetUrl = `${getBaseUrl(request)}/reset-password?token=${token}`;
     const result = await sendPasswordResetEmail({ to: account.email, name: account.name, resetUrl });
     // While email sending is not set up, show the link on the same screen in local testing only.

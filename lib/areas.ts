@@ -74,7 +74,7 @@ function monthlyGrowth(propertyId: number): number {
  * Adds six months of demo asking-price history for listings that have none.
  * New price changes are recorded by the property API after this.
  */
-export async function ensurePriceHistory(db: Db): void {
+export async function ensurePriceHistory(db: Db): Promise<void> {
   try {
     const rows = await db
       .prepare(
@@ -85,20 +85,20 @@ export async function ensurePriceHistory(db: Db): void {
       )
       .all() as Array<{ id: number; agency_id: number; price: number }>;
     if (!rows.length) return;
-    const insert = db.prepare(
-      "INSERT INTO property_price_history (agency_id, property_id, price, recorded_at) VALUES (?, ?, ?, ?)"
-    );
+    const statements: Array<{ sql: string; args: Array<string | number> }> = [];
     const today = new Date();
-    db.transaction(() => {
-      for (const row of rows) {
-        const growth = monthlyGrowth(row.id);
-        for (let monthsAgo = 5; monthsAgo >= 0; monthsAgo -= 1) {
-          const factor = 1 - growth * monthsAgo;
-          const price = monthsAgo === 0 ? row.price : Math.max(1, Math.round((row.price * factor) / 100) * 100);
-          insert.run(row.agency_id, row.id, price, firstOfMonth(today, monthsAgo));
-        }
+    for (const row of rows) {
+      const growth = monthlyGrowth(row.id);
+      for (let monthsAgo = 5; monthsAgo >= 0; monthsAgo -= 1) {
+        const factor = 1 - growth * monthsAgo;
+        const price = monthsAgo === 0 ? row.price : Math.max(1, Math.round((row.price * factor) / 100) * 100);
+        statements.push({
+          sql: "INSERT INTO property_price_history (agency_id, property_id, price, recorded_at) VALUES (?, ?, ?, ?)",
+          args: [row.agency_id, row.id, price, firstOfMonth(today, monthsAgo)],
+        });
       }
-    })();
+    }
+    await db.batch(statements);
   } catch {
     // Price history is a convenience. The guide still works without it.
   }
@@ -110,7 +110,7 @@ export async function recordPriceSnapshot(
   agencyId: number,
   propertyId: number,
   price: number
-): void {
+): Promise<void> {
   if (!Number.isFinite(price) || price <= 0) return;
   try {
     const today = new Date();
@@ -134,7 +134,7 @@ export async function recordPriceSnapshot(
 export async function loadAreaGuides(
   db: Db,
   agencyId: number
-): { areas: AreaGuide[]; overview: AreaOverview } {
+): Promise<{ areas: AreaGuide[]; overview: AreaOverview }> {
   const properties = await db
     .prepare("SELECT * FROM properties WHERE agency_id = ? ORDER BY featured DESC, id ASC")
     .all(agencyId) as Property[];

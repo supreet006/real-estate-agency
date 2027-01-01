@@ -17,7 +17,7 @@ export async function PATCH(request: Request) {
   }
 
   const db = getDb();
-  const current = getPlatformSettings(db);
+  const current = await getPlatformSettings(db);
   const next = { ...current };
   const has = (key: (typeof FIELDS)[number]) => Object.prototype.hasOwnProperty.call(body, key);
 
@@ -44,16 +44,15 @@ export async function PATCH(request: Request) {
     next.allow_registrations = body.allow_registrations === true || body.allow_registrations === 1 || body.allow_registrations === "1";
   }
 
-  const upsert = db.prepare(
-    "INSERT INTO platform_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-  );
-  db.transaction(() => {
-    upsert.run("platform_name", next.platform_name);
-    upsert.run("default_city", next.default_city);
-    upsert.run("default_country", next.default_country);
-    upsert.run("default_currency", next.default_currency);
-    upsert.run("allow_registrations", next.allow_registrations ? "1" : "0");
-  })();
+  const upsertSql =
+    "INSERT INTO platform_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value";
+  await db.batch([
+    { sql: upsertSql, args: ["platform_name", next.platform_name] },
+    { sql: upsertSql, args: ["default_city", next.default_city] },
+    { sql: upsertSql, args: ["default_country", next.default_country] },
+    { sql: upsertSql, args: ["default_currency", next.default_currency] },
+    { sql: upsertSql, args: ["allow_registrations", next.allow_registrations ? "1" : "0"] },
+  ]);
 
   return NextResponse.json({ ok: true, settings: next });
 }

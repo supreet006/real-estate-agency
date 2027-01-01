@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, alreadyVerified: true, message: "Your email is already verified." });
   }
 
-  const token = createEmailVerifyToken(agency.id);
+  const token = await createEmailVerifyToken(agency.id);
   const verifyUrl = `${getBaseUrl(request)}/verify-email?token=${token}`;
   const result = await sendVerificationEmail({ to: agency.email, name: agency.owner_name || agency.name, verifyUrl });
   const devVerifyUrl =

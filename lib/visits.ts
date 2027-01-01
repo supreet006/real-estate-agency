@@ -37,7 +37,7 @@ export interface VisitSlotInput {
   excludeVisitId?: number | null;
 }
 
-export async function findVisitConflict(db: Db, agencyId: number, input: VisitSlotInput): VisitConflict | null {
+export async function findVisitConflict(db: Db, agencyId: number, input: VisitSlotInput): Promise<VisitConflict | null> {
   if (!isValidStamp(input.scheduledAt)) return null;
   const ms = new Date(input.scheduledAt).getTime();
   const rows = await db
@@ -84,7 +84,7 @@ export async function findVisitConflictForLead(
   propertyId: number,
   scheduledAt: string,
   excludeVisitId?: number | null
-): VisitConflict | null {
+): Promise<VisitConflict | null> {
   let agentId: number | null = null;
   if (leadId) {
     const lead = await db.prepare("SELECT agent_id FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agencyId) as
@@ -92,7 +92,7 @@ export async function findVisitConflictForLead(
       | undefined;
     agentId = lead?.agent_id ?? null;
   }
-  return findVisitConflict(db, agencyId, { propertyId, scheduledAt, agentId, excludeVisitId });
+  return await findVisitConflict(db, agencyId, { propertyId, scheduledAt, agentId, excludeVisitId });
 }
 
 export function visitConflictMessage(conflict: VisitConflict): string {
@@ -112,7 +112,7 @@ export interface VisitDetailRow extends Visit {
   property_location: string;
 }
 
-export async function getVisitDetail(db: Db, agencyId: number, visitId: number): VisitDetailRow | undefined {
+export async function getVisitDetail(db: Db, agencyId: number, visitId: number): Promise<VisitDetailRow | undefined> {
   return await db
     .prepare(
       `SELECT v.*, l.name AS lead_name, l.email AS lead_email, l.phone AS lead_phone, l.agent_id AS lead_agent_id,
@@ -166,7 +166,7 @@ export async function queueVisitNotification(
   visitId: number,
   contact: { email?: string | null; phone?: string | null },
   copy: { subject: string; body: string }
-): VisitNotification | null {
+): Promise<VisitNotification | null> {
   const email = (contact.email || "").trim();
   const phone = (contact.phone || "").trim();
   const channel = email ? "Email" : phone ? "WhatsApp" : null;

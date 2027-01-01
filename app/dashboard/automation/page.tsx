@@ -19,7 +19,7 @@ export default async function DashboardAutomationPage() {
   if (!agency) redirect("/login");
   if (!planAllows(agency.plan, "automation")) redirect("/dashboard/plan?need=automation");
   const db = getDb();
-  processDueAutomation(db, agency.id);
+  await processDueAutomation(db, agency.id);
   await deliverQueuedAutomation(db, agency.id);
   const delivery = getDeliveryState();
 

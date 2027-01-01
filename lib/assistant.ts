@@ -512,7 +512,7 @@ export async function runEngine(
   const available = properties.filter((p) => p.status === "Available");
 
   // Hindi and Punjabi chats (by selector or by script) use the localized engine.
-  const localized = runLocalizedEngine(
+  const localized = await runLocalizedEngine(
     agency,
     allProperties,
     services,
@@ -592,7 +592,7 @@ export async function runEngine(
     const pendingWhen = ctx.pendingVisitAt;
     if (pendingProperty) {
       const db = getDb();
-      const conflict = findVisitConflictForLead(db, agency.id, state.leadId, pendingProperty.id, pendingWhen, null);
+      const conflict = await findVisitConflictForLead(db, agency.id, state.leadId, pendingProperty.id, pendingWhen, null);
       if (conflict) {
         ctx.pendingVisitAt = null;
         return finalize(
@@ -789,7 +789,7 @@ export async function runEngine(
       ctx.pendingPropertyId = null;
       state.interest = picked.title;
       cardProperties = [picked];
-      if (wasBooking) return startBooking(picked);
+      if (wasBooking) return await startBooking(picked);
       return finalize(propertyDetails(picked), ["Book a viewing", "Is the price negotiable?", "Show similar properties"]);
     }
   }
@@ -809,7 +809,7 @@ export async function runEngine(
     text
   );
 
-  function startBooking(property: Property): EngineResult {
+  async function startBooking(property: Property): Promise<EngineResult> {
     cardProperties = [property];
     state.interest = property.title;
     ctx.lastPropertyId = property.id;
@@ -835,7 +835,7 @@ export async function runEngine(
         );
       }
       const db = getDb();
-      const conflict = findVisitConflictForLead(db, agency.id, state.leadId, property.id, when.stamp, null);
+      const conflict = await findVisitConflictForLead(db, agency.id, state.leadId, property.id, when.stamp, null);
       if (conflict) {
         ctx.pendingVisitAt = null;
         return finalize(
@@ -894,7 +894,7 @@ export async function runEngine(
         options.map((p) => p.title)
       );
     }
-    return startBooking(property);
+    return await startBooking(property);
   }
 
   // 6. Property details or a follow-up question about the last property.
@@ -1244,7 +1244,7 @@ async function applyEffects(agencyId: number, leadId: number, effects: Effect[])
         )
         .run(agencyId, leadId, effect.propertyId, effect.scheduledAt, effect.notes);
       const agency = await db.prepare("SELECT * FROM agencies WHERE id = ?").get(agencyId) as Agency | undefined;
-      if (agency) runVisitAutomation(db, agency, Number(visitInfo.lastInsertRowid), "Booked");
+      if (agency) await runVisitAutomation(db, agency, Number(visitInfo.lastInsertRowid), "Booked");
     }
     if (effect.type === "followup") {
       const existing = await db.prepare("SELECT id FROM followups WHERE lead_id = ? AND status = 'Pending'").get(leadId);
@@ -1302,7 +1302,7 @@ export async function handleChat(
     ).run(message.slice(0, 160), offlineEmail, offlinePhone, offlineConsent, lead.id);
     if (offlineEmail || offlinePhone) {
       const offlineLead = await db.prepare("SELECT * FROM leads WHERE id = ?").get(lead.id) as Lead;
-      runLeadAutomation(db, agency, offlineLead.id);
+      await runLeadAutomation(db, agency, offlineLead.id);
     }
     applyEffects(agency.id, lead.id, [
       { type: "followup", title: "Follow up with website visitor", channel: offlinePhone ? "WhatsApp" : "Email", dueAt: relativeStamp(1, 9, 0) },
@@ -1346,7 +1346,7 @@ export async function handleChat(
   );
 
   if (result.state.email || before.email || result.state.phone || before.phone) {
-    runLeadAutomation(db, agency, lead.id);
+    await runLeadAutomation(db, agency, lead.id);
   }
   applyEffects(agency.id, lead.id, result.effects);
   const chatProperties = result.properties.map(toChatProperty);

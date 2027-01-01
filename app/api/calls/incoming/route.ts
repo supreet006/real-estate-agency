@@ -70,8 +70,8 @@ export async function POST(request: Request) {
     "INSERT INTO call_logs (agency_id, lead_id, caller_name, phone, status, note, source, called_at) VALUES (?, ?, ?, ?, 'Missed', ?, 'Phone system', ?)"
   ).run(agency.id, leadId, name, phone, note, calledAt);
 
-  runLeadAutomation(db, agency, leadId);
-  logCallActivity(db, agency.id, "Missed call received", `${name || phone} called and the call was missed. Follow-up created.`, {
+  await runLeadAutomation(db, agency, leadId);
+  await logCallActivity(db, agency.id, "Missed call received", `${name || phone} called and the call was missed. Follow-up created.`, {
     leadId,
   });
 

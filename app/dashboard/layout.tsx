@@ -21,7 +21,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const db = getDb();
   // Move any due appointment reminders into the send queue and send ready messages.
-  processDueAutomation(db, agency.id);
+  await processDueAutomation(db, agency.id);
   after(() => deliverQueuedAutomation(db, agency.id));
   const newLeads = (
     await db.prepare("SELECT COUNT(*) AS c FROM leads WHERE agency_id = ? AND status = 'New' AND source != 'Assistant test'").get(agency.id) as { c: number }

@@ -135,13 +135,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
   await db.prepare(`UPDATE leads SET ${updates.join(", ")} WHERE id = ? AND agency_id = ?`).run(...values, leadId, agency.id);
 
   const updated = await db.prepare("SELECT * FROM leads WHERE id = ? AND agency_id = ?").get(leadId, agency.id) as Lead;
-  refreshLeadSummary(db, agency.id, leadId);
+  await refreshLeadSummary(db, agency.id, leadId);
   if (updated.agent_id && updated.agent_id !== existing.agent_id) {
-    notifyAgentOfLead(db, agency, leadId, updated.agent_id);
+    await notifyAgentOfLead(db, agency, leadId, updated.agent_id);
   }
   const hadContact = Boolean(existing.email.trim() || existing.phone.trim());
   if (!hadContact && (updated.email.trim() || updated.phone.trim())) {
-    runLeadAutomation(db, agency, leadId);
+    await runLeadAutomation(db, agency, leadId);
   }
 
   return NextResponse.json({ ok: true });

@@ -68,12 +68,12 @@ export async function POST(request: Request) {
 
   if (leadId && createLead && status === "Missed") {
     try {
-      runLeadAutomation(db, agency as Agency, leadId);
+      await runLeadAutomation(db, agency as Agency, leadId);
       const lead = await db.prepare("SELECT * FROM leads WHERE id = ?").get(leadId) as Lead | undefined;
       if (lead && !lead.interest) {
         await db.prepare("UPDATE leads SET interest = ? WHERE id = ?").run("Missed call follow-up", leadId);
       }
-      logCallActivity(db, agency.id, "Missed call logged", `${callerName || phone} missed a call. A lead and follow-up were created.`, {
+      await logCallActivity(db, agency.id, "Missed call logged", `${callerName || phone} missed a call. A lead and follow-up were created.`, {
         leadId,
       });
     } catch {

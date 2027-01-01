@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       "INSERT INTO leads (agency_id, source, name, email, phone, interest, message, status, consent) VALUES (?, 'Website form', ?, ?, ?, ?, ?, 'New', 1)"
     )
     .run(agency.id, name.slice(0, 100), email.slice(0, 120), phone.slice(0, 40), interest, message.slice(0, 1200));
-  runLeadAutomation(db, agency, Number(info.lastInsertRowid));
+  await runLeadAutomation(db, agency, Number(info.lastInsertRowid));
   after(() => deliverQueuedAutomation(db, agency.id));
   return NextResponse.json({ ok: true });
 }

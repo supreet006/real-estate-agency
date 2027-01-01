@@ -86,7 +86,7 @@ async function logActivity(
   type: string,
   detail: string,
   refs: { leadId?: number | null; visitId?: number | null } = {}
-): void {
+): Promise<void> {
   await db.prepare("INSERT INTO automation_log (agency_id, lead_id, visit_id, type, detail) VALUES (?, ?, ?, ?, ?)").run(
     agencyId,
     refs.leadId ?? null,
@@ -126,7 +126,7 @@ export async function deliverQueuedAutomation(db: Db, agencyId: number): Promise
         await db.prepare(
           "UPDATE automation_messages SET status = 'Sent', sent_at = CURRENT_TIMESTAMP, attempts = attempts + 1, last_error = '' WHERE id = ? AND agency_id = ?"
         ).run(message.id, agencyId);
-        logActivity(db, agencyId, "Message sent", `${message.type} sent by ${message.channel} to ${message.recipient}.`, {
+        await logActivity(db, agencyId, "Message sent", `${message.type} sent by ${message.channel} to ${message.recipient}.`, {
           leadId: message.lead_id,
           visitId: message.visit_id,
         });
@@ -142,7 +142,7 @@ export async function deliverQueuedAutomation(db: Db, agencyId: number): Promise
           agencyId
         );
         if (attempts === MAX_ATTEMPTS) {
-          logActivity(
+          await logActivity(
             db,
             agencyId,
             "Message delivery failed",
@@ -170,7 +170,7 @@ export async function deliverQueuedAutomation(db: Db, agencyId: number): Promise
         await db.prepare(
           "UPDATE visit_notifications SET status = 'Sent', attempts = attempts + 1, last_error = '' WHERE id = ? AND agency_id = ?"
         ).run(notification.id, agencyId);
-        logActivity(db, agencyId, "Visit notification sent", `${notification.subject} sent by ${notification.channel} to ${notification.recipient}.`, {
+        await logActivity(db, agencyId, "Visit notification sent", `${notification.subject} sent by ${notification.channel} to ${notification.recipient}.`, {
           visitId: notification.visit_id,
         });
         run.sent += 1;
@@ -185,7 +185,7 @@ export async function deliverQueuedAutomation(db: Db, agencyId: number): Promise
           agencyId
         );
         if (attempts === MAX_ATTEMPTS) {
-          logActivity(
+          await logActivity(
             db,
             agencyId,
             "Message delivery failed",

@@ -12,7 +12,7 @@ async function tick(): Promise<void> {
     const db = getDb();
     const agencies = await db.prepare("SELECT id FROM agencies").all() as Array<{ id: number }>;
     for (const agency of agencies) {
-      processDueAutomation(db, agency.id);
+      await processDueAutomation(db, agency.id);
       await deliverQueuedAutomation(db, agency.id);
     }
   } catch (error) {

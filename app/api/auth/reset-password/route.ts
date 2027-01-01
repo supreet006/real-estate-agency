@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Use a password with at least 8 characters." }, { status: 400 });
   }
 
-  const result = consumeAuthToken(token, "reset");
+  const result = await consumeAuthToken(token, "reset");
   if (result.status !== "ok" || !result.accountType || !result.accountId) {
     return NextResponse.json(
       { error: "This reset link is invalid or has expired. Request a new link." },
@@ -26,6 +26,6 @@ export async function POST(request: Request) {
     );
   }
 
-  updateAccountPassword(result.accountType, result.accountId, hashPassword(password));
+  await updateAccountPassword(result.accountType, result.accountId, hashPassword(password));
   return NextResponse.json({ ok: true });
 }

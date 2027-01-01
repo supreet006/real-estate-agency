@@ -55,7 +55,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   for (const old of propertyTourList(existing)) {
     if (!v.tour_images.includes(old)) removeStoredFileByUrl(old);
   }
-  if (v.price !== existing.price) recordPriceSnapshot(db, agency.id, propertyId, v.price);
+  if (v.price !== existing.price) await recordPriceSnapshot(db, agency.id, propertyId, v.price);
   return NextResponse.json({ ok: true, property: await db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) });
 }
 

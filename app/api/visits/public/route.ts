@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "This property is no longer available for visits." }, { status: 400 });
   }
 
-  const conflict = findVisitConflict(db, agency.id, { propertyId, scheduledAt });
+  const conflict = await findVisitConflict(db, agency.id, { propertyId, scheduledAt });
   if (conflict) return NextResponse.json({ error: visitConflictMessage(conflict) }, { status: 409 });
 
   const message = `Viewing request for ${property.title}${notes ? ` — ${notes}` : ""}`;
@@ -60,12 +60,12 @@ export async function POST(request: Request) {
     )
     .run(agency.id, name.slice(0, 100), email.slice(0, 120), phone.slice(0, 40), property.title.slice(0, 140), message.slice(0, 1200));
   const leadId = Number(leadInfo.lastInsertRowid);
-  runLeadAutomation(db, agency, leadId);
+  await runLeadAutomation(db, agency, leadId);
 
   const visitInfo = await db
     .prepare("INSERT INTO visits (agency_id, lead_id, property_id, scheduled_at, status, notes) VALUES (?, ?, ?, ?, 'Pending', ?)")
     .run(agency.id, leadId, propertyId, scheduledAt, notes);
-  runVisitAutomation(db, agency, Number(visitInfo.lastInsertRowid), "Booked");
+  await runVisitAutomation(db, agency, Number(visitInfo.lastInsertRowid), "Booked");
   after(() => deliverQueuedAutomation(db, agency.id));
 
   return NextResponse.json({ ok: true });
